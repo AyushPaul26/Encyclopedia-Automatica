@@ -1,0 +1,17 @@
+title: Quantum superposition
+summary: The principle that a quantum system can exist in a linear combination of distinct basis states, with interference between their amplitudes.
+hook: "**quantum superposition** lets a particle's probability amplitudes cancel each other out, so opening a second path can actually make an outcome less likely"
+kind: concept
+infobox:
+  field: Quantum mechanics
+  key_results: Wave-particle interference; Born rule probabilities
+  used_in: Quantum computing; interferometry; atomic clocks
+tags: [quantum-mechanics, quantum-information, physics]
+related: [double-slit-experiment, qubit, quantum-error-correction]
+sources:
+  - title: "Feynman, Leighton & Sands (1965), The Feynman Lectures on Physics, Vol. III, Ch. 1: Quantum Behavior"
+    url: https://www.feynmanlectures.caltech.edu/III_01.html
+  - title: "Stanford Encyclopedia of Philosophy: Philosophical Issues in Quantum Theory"
+    url: https://plato.stanford.edu/entries/qt-issues/
+  - title: "Stanford Encyclopedia of Philosophy: The Role of Decoherence in Quantum Mechanics"
+    url: https://plato.stanford.edu/entries/qm-decoherence/
