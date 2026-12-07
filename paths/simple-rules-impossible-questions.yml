@@ -1,0 +1,15 @@
+title: Simple rules, impossible questions
+summary: Systems a child could run by hand that raise questions no one can answer, and the proof that some can never be answered.
+steps:
+  - entry: collatz-conjecture
+    why: Halve or triple and add one. Anyone can try it; no one can prove where it always ends.
+  - entry: langtons-ant
+    why: Two rules for an ant on a grid produce chaos, then sudden order, and another open question.
+  - entry: conways-game-of-life
+    why: Four rules on a grid that turn out to be powerful enough to compute anything.
+  - entry: turing-machine
+    why: The simplest model of a computer, and the yardstick for what can be computed at all.
+  - entry: halting-problem
+    why: The proof that no program can decide, for every program, whether it will ever stop.
+  - entry: busy-beaver
+    why: The halting problem made concrete, as a number that grows too fast for any computer to calculate.

@@ -160,3 +160,35 @@
   document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
   bar.addEventListener('click', () => setTimeout(hide, 0));
 })();
+
+// Learning paths: remember which entries this browser has read (this browser only, nothing is sent
+// anywhere), and mark them on path pages, path cards and the dots under each entry.
+(() => {
+  const KEY = 'automatica-read';
+  let read = new Set();
+  try {
+    read = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+  } catch {}
+  const here = document.querySelector('article.entry[data-slug]')?.dataset.slug;
+  if (here && !read.has(here)) {
+    read.add(here);
+    try {
+      localStorage.setItem(KEY, JSON.stringify([...read]));
+    } catch {}
+  }
+  for (const el of document.querySelectorAll('.path-dots li[data-slug], .path-steps li[data-slug]')) {
+    if (!read.has(el.dataset.slug)) continue;
+    el.classList.add('read');
+    el.querySelector('.read-mark')?.removeAttribute('hidden');
+  }
+  // "· you've read 2 of 5" on path pages and cards.
+  for (const scope of [...document.querySelectorAll('.path-card'), document.querySelector('.path-steps')?.parentElement].filter(Boolean)) {
+    const out = scope.querySelector('.path-progress');
+    if (!out) continue;
+    const steps = scope.matches('.path-card')
+      ? (scope.dataset.steps || '').split(' ').filter(Boolean)
+      : [...scope.querySelectorAll('.path-steps li.step:not(.missing)')].map((li) => li.dataset.slug);
+    const n = steps.filter((s) => read.has(s)).length;
+    if (n) out.textContent = ` · you've read ${n} of ${steps.length}`;
+  }
+})();

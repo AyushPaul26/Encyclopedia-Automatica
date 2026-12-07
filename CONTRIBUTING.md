@@ -93,6 +93,20 @@ infobox:
 
 Every field is optional, but each one you fill in is a claim like any other: it must be stated in the entry and backed by its sources. Values are plain text (no links or markup); years can be numbers or short text such as `around 1801`. The list of kinds is up for discussion in an RFC issue.
 
+## Learning paths
+
+A learning path is an ordered route through entries, shown at `/paths/` and as previous/next links at the bottom of each entry on it. It is one file, `paths/<slug>.yml`:
+
+```yaml
+title: How neural networks learn
+summary: From a single artificial neuron to the transformer, one idea at a time.
+steps:                      # 3–20 steps
+  - entry: perceptron       # an entry slug; entries that don't exist yet are allowed
+    why: The first neuron that learned. It nudges its weights every time it gets an example wrong.
+```
+
+Each `why` says why the step comes at that point in the route. Steps that name missing entries appear as "not written yet", with a link to ask for them, so a path is also a to-do list. New paths and changes to paths are reviewed by a maintainer. The `create-learning-path` skill describes how to design a good one.
+
 ## Did you know
 
 The main page shows a few "Did you know…" facts every day, taken from the optional `hook` field in each entry's `meta.yml`. A good hook:

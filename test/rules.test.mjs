@@ -163,3 +163,20 @@ test('copied demos, articles and untranslated translations are caught', () => {
   assert.deepEqual(findDuplicates(old, new Set(['softmax/index.fr.md'])), []);
   assert.equal(findDuplicates(old).length, 1, '--all still reports it');
 });
+
+import { validatePath } from '../scripts/lib/rules.mjs';
+
+test('learning paths', () => {
+  const step = (entry, why = 'Why this step comes here, in a sentence.') => ({ entry, why });
+  const ok = { title: 'How neural networks learn', summary: 'From one neuron to the transformer.', steps: [step('perceptron'), step('backpropagation'), step('transformer')] };
+  assert.deepEqual(validatePath(ok), []);
+  const bad = (p) => assert.ok(validatePath(p).length > 0, JSON.stringify(p));
+  bad({ ...ok, steps: ok.steps.slice(0, 2) }); // too short
+  bad({ ...ok, steps: [...ok.steps, step('perceptron')] }); // repeated step
+  bad({ ...ok, steps: [step('Not A Slug'), ...ok.steps] });
+  bad({ ...ok, steps: [step('a-b', 'short'), ...ok.steps] });
+  bad({ ...ok, steps: [{ ...step('qubit'), extra: 1 }, ...ok.steps] });
+  bad({ ...ok, title: '<b>x</b> path' });
+  bad({ ...ok, author: 'me' });
+  bad([]);
+});
