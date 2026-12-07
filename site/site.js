@@ -24,3 +24,112 @@
     frame.style.aspectRatio = 'auto';
   });
 })();
+
+// Select text in an entry to open a pre-filled GitHub issue: request an article,
+// ask for a citation, or report incorrect information. Nothing is sent from this
+// page: the buttons are plain links that open GitHub's issue form in a new tab,
+// where the reader reviews and submits it.
+(() => {
+  const article = document.querySelector('article.entry[data-slug]');
+  const prose = article && article.querySelector('.prose');
+  if (!prose) return;
+  const { slug, title, repo, lang } = article.dataset;
+  const page = location.origin + location.pathname;
+  const MAX = 600;
+
+  const bar = document.createElement('div');
+  bar.className = 'select-bar';
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Open an issue about the selected text');
+  bar.hidden = true;
+  const actions = [
+    ['article', 'Request an article'],
+    ['citation', 'Needs a citation'],
+    ['incorrect', 'Report incorrect'],
+  ];
+  const links = {};
+  for (const [key, label] of actions) {
+    const a = document.createElement('a');
+    a.textContent = label;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.dataset.action = key;
+    links[key] = a;
+    bar.append(a);
+  }
+  document.body.append(bar);
+
+  const idify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60);
+  const oneLine = (s) => s.replace(/\s+/g, ' ').trim();
+  const clip = (s, n = MAX) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  const quote = (s) => clip(oneLine(s)).replace(/^/gm, '> ');
+  const issueUrl = (template, fields) => {
+    const q = new URLSearchParams({ template, ...fields });
+    return `${repo}/issues/new?${q.toString()}`;
+  };
+
+  function sentenceAround(range) {
+    // The whole block (paragraph or list item) the selection starts in, for context.
+    let node = range.startContainer;
+    while (node && node !== prose && !(node.nodeType === 1 && /^(P|LI|BLOCKQUOTE|TD|H[2-4])$/.test(node.nodeName))) node = node.parentNode;
+    return node && node !== prose ? oneLine(node.textContent) : '';
+  }
+
+  function update() {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return hide();
+    const range = sel.getRangeAt(0);
+    if (!prose.contains(range.commonAncestorContainer)) return hide();
+    const text = oneLine(sel.toString());
+    if (text.length < 2) return hide();
+
+    const context = sentenceAround(range);
+    const where = `[${title}](${page})${lang !== 'en' ? ` (${lang})` : ''}`;
+    const entryField = `entries/${slug}/ — ${page}`;
+
+    // A selection inside a red link already knows the slug it wants.
+    const anchor = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement)?.closest('a.missing');
+    const wantedSlug = anchor ? decodeURIComponent((anchor.getAttribute('href') || '').split('#')[1] || '') : '';
+    const term = clip(text, 80);
+
+    links.article.href = issueUrl('1-propose-entry.yml', {
+      title: `Write an entry: ${term}`,
+      term,
+      slug: wantedSlug || idify(term),
+      why: `Mentioned in ${where}:\n\n${quote(context || text)}`,
+    });
+    links.citation.href = issueUrl('3-citation-problem.yml', {
+      title: `[citation] ${slug}: citation needed`,
+      entry: entryField,
+      claim: quote(text),
+      evidence: `This claim has no source that backs it.${context && context !== text ? `\n\nContext:\n${quote(context)}` : ''}`,
+    });
+    links.incorrect.href = issueUrl('2-article-problem.yml', {
+      title: `[article review] ${slug}: incorrect information`,
+      entry: entryField,
+      where: `${quote(text)}${context && context !== text ? `\n\nIn:\n${quote(context)}` : ''}\n\nWhat's wrong: `,
+    });
+
+    // An article topic is a term, not a sentence.
+    links.article.hidden = text.length > 60 && !wantedSlug;
+
+    const rect = range.getBoundingClientRect();
+    bar.hidden = false;
+    const w = bar.offsetWidth, h = bar.offsetHeight;
+    const above = rect.top > h + 12;
+    const left = Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+    bar.style.left = `${left + scrollX}px`;
+    bar.style.top = `${(above ? rect.top - h - 8 : rect.bottom + 8) + scrollY}px`;
+  }
+  function hide() {
+    bar.hidden = true;
+  }
+
+  let timer;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(timer);
+    timer = setTimeout(update, 180);
+  });
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
+  bar.addEventListener('click', () => setTimeout(hide, 0));
+})();
