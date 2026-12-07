@@ -41,6 +41,7 @@ If `meta.yml` has a `kind`, also check the following. Each miss counts against *
 | `problem` | states the problem exactly (hypotheses included), says unambiguously whether it is solved, keeps proved results separate from computer evidence and heuristics, and dates and attributes each partial result. The infobox `status` must match the text and the sources. |
 | `experiment` | describes the setup well enough to sketch, the observed result, the conclusion drawn and why, the history of key versions, and keeps the observation separate from contested interpretations. |
 | `system` | gives the complete rules (or architecture), describes its behaviour over time, and keeps proved facts separate from things only seen in simulations or benchmarks. |
+| `person` | spends most of its words explaining the person's ideas and work (linked to their entries), not anecdotes; dates, places, degrees and awards match the sources; famous quotes are attributed only when documented. **For a living person:** only facts about their public work, from reliable published sources; no contact details, addresses, family or health information, and no contested claims without strong sources. A violation of these rules is a **Neutrality 1** and must be reported. |
 
 An entry whose `kind` clearly doesn't fit (an algorithm filed as a `concept`, say) is a **Structure** problem: say which kind fits.
 

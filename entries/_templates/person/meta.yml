@@ -1,0 +1,23 @@
+# Template for a person entry. Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the person's name: ada-lovelace, richard-feynman.
+# A person entry explains someone's ideas and work. Every infobox field is optional and is a
+# factual claim: keep only what your sources state, and delete the rest.
+# For living people, include only facts about their public work, from reliable published sources.
+title: Example Person
+summary: One or two sentences (10–240 characters) on who they are and the ideas or work they are known for.
+hook: "the **example person** did one surprising, true thing the entry states"  # optional "Did you know" fact
+kind: person
+infobox:
+  known_for: The ideas or work this entry is about
+  field: Physics
+  born: 1918, New York City              # year, or date and place, as your sources give it
+  died: 1988
+  nationality: As stated in reliable sources
+  education: Institutions and degrees, with years
+  notable_work: Books, papers, inventions or results, with years
+  awards: Major awards, with years
+tags: [example-tag]
+related: [another-entry]          # entries for the ideas they are known for
+sources:
+  - title: A biography, obituary or institutional page you actually read
+    url: https://example.org/biography

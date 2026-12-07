@@ -525,6 +525,7 @@ function entryPage(entry, lang = null) {
     isAccessibleForFree: true,
     ...(meta.tags?.length ? { keywords: meta.tags.join(', ') } : {}),
     ...(meta.kind ? { genre: kindLabel(meta) } : {}),
+    ...(meta.kind === 'person' ? { about: { '@type': 'Person', name: meta.title, ...(meta.infobox?.known_for ? { description: `Known for ${meta.infobox.known_for}` } : {}) } } : {}),
     ...(meta.sources?.length ? { citation: meta.sources.map((src) => ({ '@type': 'CreativeWork', name: src.title, url: src.url })) } : {}),
     ...(lang ? { translationOfWork: { '@type': 'Article', url: `${SITE_URL}entries/${slug}/` } } : {}),
   };

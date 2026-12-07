@@ -273,6 +273,7 @@ main:has(.mainpage) { max-width: 72rem; }
 .kind-problem { --hue: #b4441f; }
 .kind-experiment { --hue: #2e7d4f; }
 .kind-system { --hue: #d4a72c; }
+.kind-person { --hue: #8a5a83; }
 .prose h2 { overflow: hidden; }
 .entry .sources, .entry .related, .entry .tags { clear: both; }
 @media (max-width: 760px) { .infobox { float: none; width: auto; margin: 0 0 1.2rem; } }
