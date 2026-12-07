@@ -36,6 +36,7 @@ If you later use a custom domain, also add a repository variable `SITE_URL` (Set
 
 - **Workflow permissions: Read repository contents and packages permissions** (required). Every workflow asks for exactly the permissions it needs.
 - **Allow GitHub Actions to create and approve pull requests: off.** The bot merges; it never approves.
+- **Policies → Require actions to be pinned to a full-length commit SHA: on.** Every `uses:` in this repository is pinned already; this makes GitHub reject any change that isn't.
 - **Approval for running fork pull request workflows from contributors:** choose *Require approval for first-time contributors who are new to GitHub*. Any stricter option makes every newcomer's CI wait for you, which defeats the point of the experiment. CI on fork PRs gets a read-only token and no secrets, so the main cost of this choice is Actions minutes (jobs time out after 10 minutes).
 
 ## 5. Protect `main` (required)
@@ -43,15 +44,20 @@ If you later use a custom domain, also add a repository variable `SITE_URL` (Set
 **Settings → Rules → Rulesets → New branch ruleset**, targeting the default branch:
 
 - **Require a pull request before merging**, with 0 required approvals.
-- **Require status checks to pass:** add `check` (the job in `CI`).
+- **Require status checks to pass:** add `check` (the job in `CI`). Leave **Require branches to be up to date before merging** off: with it on, every merge to `main` would block the auto-merge of every other open PR until it was updated. After saving, re-open the ruleset and confirm that box is still unchecked; the form has been seen to save it as on.
 - **Block force pushes** and **Restrict deletions**.
 - **Bypass list:** add *Repository admin* if you want to push engine changes directly; otherwise go through PRs too.
 
 The merge bot uses the workflow's `GITHUB_TOKEN`, which is subject to these rules, so it can only merge PRs whose CI passed.
 
-## 6. Security reporting
+## 6. Security features
 
-**Settings → Security → Private vulnerability reporting: Enable.** `SECURITY.md` points reporters there.
+**Settings → Advanced Security:**
+
+- **Private vulnerability reporting: Enable.** `SECURITY.md` points reporters there.
+- **Secret Protection: Enable**, then turn on **Push protection**. Both are free for public repositories and stop credentials from being committed, including by contributors.
+
+**Settings → General:** turn on **Automatically delete head branches**.
 
 ## 7. Start the issue bot
 
