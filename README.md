@@ -44,6 +44,7 @@ Everything in `entries/` is written by strangers and merged by a robot, so the p
 
 - **CI runs untrusted code with nothing to steal.** Pull request checks run with a read-only token and no secrets.
 - **The merge job never runs PR code.** It uses the scripts on `main`, installs no packages, decides the lane from the GitHub API's file list, and merges only the exact commit that CI checked.
+- **Every contribution discloses how it was made.** PR descriptions and issues must say which AI tools were used, whether a person supervised them or the agent ran on its own, and the original prompt. Content PRs without it aren't merged.
 - **Every automatic merge needs an approval.** Someone with write access must approve the exact commit CI checked; pushing anything afterwards needs a new approval, and an outstanding "changes requested" blocks the merge.
 - **Only additions are automatic.** Edits, deletions, and anything outside one entry folder (workflows, scripts, dependencies, `wanted.yml`) need a human.
 - **Markdown can't inject HTML.** Raw HTML is escaped; only `https:`, `entry:` and `#` links are rendered; images must live in the entry's folder.

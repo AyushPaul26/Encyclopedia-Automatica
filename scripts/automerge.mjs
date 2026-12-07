@@ -13,10 +13,16 @@
 // write access (see `approved` below). An approval is a separate event from CI, so the
 // 15-minute schedule is what picks up a freshly approved PR.
 //
+// Every content-lane PR must also carry the AI disclosure from the PR template (which AI
+// tools, and how much a person supervised them); see scripts/lib/disclosure.mjs. A PR
+// without it gets the `needs-disclosure` label and one comment, and is merged once its
+// description is fixed.
+//
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional)
 
 import { classifyPR } from './lib/rules.mjs';
 import { client } from './lib/github.mjs';
+import { parseDisclosure, DISCLOSURE_TEMPLATE } from './lib/disclosure.mjs';
 
 const gh = client();
 const [OWNER, NAME] = gh.repo.split('/');
@@ -104,6 +110,23 @@ async function handle(pr) {
     return 'conflict';
   }
   if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
+
+  const disclosure = parseDisclosure(pr.body);
+  if (!disclosure.ok) {
+    if (!labels.has('needs-disclosure')) {
+      await addLabel(n, 'needs-disclosure');
+      await comment(
+        n,
+        `🤖 Thanks! Before this can be merged, the description needs the **AI disclosure**: how much a person supervised the work, which AI tools were used, if any, and the original prompt that started it. ` +
+          `Edit the pull request description and add this block, with exactly one box ticked:\n\n` +
+          '```markdown\n' + DISCLOSURE_TEMPLATE + '\n```' +
+          `\n\nAI-written contributions are welcome here; the disclosure just has to be honest. ` +
+          `Nothing else needs to change: the next check picks up the edit. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#ai-disclosure-required).`,
+      );
+    }
+    return 'needs-disclosure';
+  }
+  if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure');
   if (!(await approved(pr))) return 'awaiting-approval';
 
   const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {

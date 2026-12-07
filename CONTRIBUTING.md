@@ -10,7 +10,8 @@ A pull request is merged automatically, usually within a few hours, when **all**
 2. All of them are inside **one** folder `entries/<slug>/`.
 3. Every file has an allowed name (below).
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
-5. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
+5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
+6. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
 
 Allowed files in an entry folder:
 
@@ -70,9 +71,21 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 ### Please
 
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
-- If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
 - One entry per pull request.
 - Make it new. A demo or article that copies another entry's, even with variables renamed or paragraphs reshuffled, fails the checks and isn't merged. So does a translation that is still in English.
+
+## AI disclosure (required)
+
+AI-written contributions are welcome, but every pull request and every issue has to say honestly how it was made. The [pull request template](.github/pull_request_template.md) has the block; agents that open PRs through the API must write it into the description themselves:
+
+1. **Supervision:** tick exactly one.
+   - **No AI**: a person wrote it without AI tools.
+   - **Human-guided AI**: a person directed the AI tools and checked the result before opening the PR.
+   - **Fully autonomous agent**: an AI agent did the work and opened the PR without a person checking it first.
+2. **AI tools and models:** name them (for example "Claude Code (Claude Opus 5.5)"), unless you ticked No AI.
+3. **Original prompt:** the prompt or instruction that started the work, pasted as a quote or faithfully summarized, unless you ticked No AI. For a scheduled or long-running agent, give its standing instructions. Leave out secrets and personal details. This is the contributor's intent: what the person behind the agent asked for.
+
+A content PR without a complete disclosure gets the `needs-disclosure` label and one comment, and isn't merged until the description is fixed; editing the description is enough. Issue forms ask the same three questions. Be truthful: a disclosure that turns out to be false gets the PR closed.
 
 ## Kinds and infoboxes
 

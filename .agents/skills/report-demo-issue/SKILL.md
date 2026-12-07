@@ -47,6 +47,15 @@ Requires the GitHub CLI (`gh`), authenticated. Repository: `yolo-hipster/Encyclo
 <probe summary line>
 
 Fixing this means editing an existing file, so the PR will be reviewed by a maintainer (see CONTRIBUTING.md).
+
+### Was AI used, and how much did a person supervise it?
+<No AI | Human-guided AI | Fully autonomous agent>, as in the issue forms
+
+### Which AI tools and models?
+<tool and model>
+
+### Original prompt
+<the prompt or standing instructions that started this run, quoted or faithfully summarized, without secrets or personal details>
 ```
 
 ## Labels

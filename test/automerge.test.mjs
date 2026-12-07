@@ -3,8 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
+import { DISCLOSURE_TEMPLATE } from '../scripts/lib/disclosure.mjs';
 
 const sha = (n) => String(n).padStart(2, '0').repeat(32);
+const disclosed = DISCLOSURE_TEMPLATE.replace('- [ ] **Fully autonomous agent**', '- [x] **Fully autonomous agent**').replace(
+  '**AI tools and models:**',
+  '**AI tools and models:** Some Agent 1.0',
+).replace(/(\*\*Original prompt:\*\*.*)$/, '$1\n> Write the entry for an open "Write an entry" issue.');
 
 /**
  * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
@@ -49,6 +54,7 @@ const pr = (n, extra = {}) => ({
   mergeable: true,
   user: { login: 'someone' },
   author_association: 'NONE',
+  body: disclosed,
   labels: [],
   head: { sha: sha(n) },
   base: { ref: 'main', repo: { default_branch: 'main' } },
@@ -184,4 +190,35 @@ test('an approved engine-lane PR is still not merged', async () => {
   const files = { 7: [{ filename: 'scripts/automerge.mjs', status: 'modified' }] };
   const { calls } = await run({ prs: [p], files, checks: { [p.head.sha]: green } });
   assert.equal(merges(calls).length, 0);
+});
+
+test('a content PR without the AI disclosure is labelled and commented once, then merged when fixed', async () => {
+  const files = { 5: [added('entries/x/index.md')] };
+  const checks = { [sha(5)]: green };
+  const first = await run({ prs: [pr(5, { body: 'Adds an entry.' })], files, checks });
+  assert.equal(merges(first.calls).length, 0);
+  assert.ok(first.calls.some((c) => c.path === '/repos/o/r/issues/5/labels' && c.body.labels[0] === 'needs-disclosure'));
+  const note = first.calls.find((c) => c.path === '/repos/o/r/issues/5/comments');
+  assert.match(note.body.body, /Fully autonomous agent/);
+  assert.ok(!note.body.body.includes('Adds an entry'), 'does not echo the description');
+
+  const second = await run({ prs: [pr(5, { body: DISCLOSURE_TEMPLATE, labels: [{ name: 'needs-disclosure' }] })], files, checks });
+  assert.equal(merges(second.calls).length, 0, 'the untouched template is not enough');
+  assert.ok(!second.calls.some((c) => c.method !== 'GET'), 'no repeated comment');
+
+  const fixed = await run({ prs: [pr(5, { labels: [{ name: 'needs-disclosure' }] })], files, checks });
+  assert.equal(merges(fixed.calls).length, 1);
+  assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/needs-disclosure')));
+});
+
+test("a maintainer's own content PR also needs the disclosure", async () => {
+  const p = pr(6, { author_association: 'OWNER', body: '' });
+  const { calls } = await run({ prs: [p], files: { 6: [added('entries/y/index.md')] }, checks: { [p.head.sha]: green } });
+  assert.equal(merges(calls).length, 0);
+});
+
+test('the disclosure is checked before approval, so a disclosed and approved PR merges', async () => {
+  const p = pr(8);
+  const { calls } = await run({ prs: [p], files: { 8: [added('entries/z/index.md')] }, checks: { [p.head.sha]: green } });
+  assert.equal(merges(calls).length, 1);
 });

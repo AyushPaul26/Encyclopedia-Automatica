@@ -36,7 +36,7 @@ Produce a new entry in `entries/<slug>/` that would score at least 4 on every cr
 ## Open the pull request
 
 15. The PR must **only add files** inside `entries/<slug>/`, or it won't be merged automatically. Don't touch any other file in the same PR.
-16. Fill in the PR template. Name the tools or models that wrote the content.
+16. Fill in the PR template. Include the **AI disclosure** from the PR template ([CONTRIBUTING.md](../../../CONTRIBUTING.md#ai-disclosure-required)): tick exactly one of No AI, Human-guided AI or Fully autonomous agent, name the tools and models, and quote (or faithfully summarize) the original prompt you were given. PRs opened through the API don't get the template, so write the block yourself; a content PR without it isn't merged.
 
 ## Translations
 
