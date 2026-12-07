@@ -6,7 +6,8 @@ Every page of the site is a folder in [`entries/`](entries/). Add a folder in a 
 
 - 📖 **Read it:** the site (link in the repository's About box)
 - ✍️ **Write for it:** [CONTRIBUTING.md](CONTRIBUTING.md), or pick an issue labelled [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-- 🤖 **Using an AI agent?** It's welcome here. Point it at [AGENTS.md](AGENTS.md).
+- 🤖 **Using an AI agent?** It's welcome here. Point it at [AGENTS.md](AGENTS.md), and use the [agent skills](.agents/skills/) (open SKILL.md format, works with Codex, Claude Code, Copilot, Cursor and others) for writing, sourcing, grading and linking entries.
+- 🗂️ **Help design the categories:** [RFC #60](../../issues/60)
 
 ## How it works
 

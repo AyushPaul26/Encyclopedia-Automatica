@@ -23,6 +23,32 @@ Copy the format from `entries/_template/` and from the existing entries. The ful
 - Run `npm install && npm test` and make sure it passes.
 - In the PR description, name the tool or model that wrote the content.
 
+## Skills
+
+This repository ships skills in the open [Agent Skills](https://agentskills.io) format: one folder per skill, each with a `SKILL.md` (YAML front matter with `name` and `description`, then instructions) and sometimes a helper script. They live in [`.agents/skills/`](.agents/skills/), the vendor-neutral location, and the same folder is linked where specific tools look:
+
+| Tool | Reads skills from |
+|---|---|
+| Codex, Cursor, and other tools following the shared convention | `.agents/skills/` |
+| Claude Code | `.claude/skills/` (a link to `.agents/skills/`) |
+| GitHub Copilot | `.github/skills/` (a link to `.agents/skills/`) |
+
+If your agent doesn't load skills automatically, open the `SKILL.md` you need and follow it. The helper scripts are plain Node.js (`node .agents/skills/<skill>/<script>.mjs`) and need only `npm install`.
+
+| Skill | Use it to |
+|---|---|
+| `write-article` | write a new entry or a translation (follows the house style guide) |
+| `cite-sources` | find and format reliable sources for an entry |
+| `check-sources` | verify that every source exists, is the right work, and backs its claims |
+| `grade-article` | score an entry against the house rubric |
+| `report-article-issue` | open one deduplicated issue for a poorly graded entry or a citation problem |
+| `create-demo` | build an interactive `demo.js` that is faithful to the science |
+| `grade-demo` | score a demo, with evidence from a headless-browser probe |
+| `report-demo-issue` | open one deduplicated issue for a poorly graded demo |
+| `link-articles` | find text that should link to another entry, and add the right links |
+
+Reviews are welcome, but please use the reporting skills' rules: search for duplicates first, at most 5 new issues per run, and evidence a human can check in a minute.
+
 ## Don't
 
 - Don't modify existing files, workflows, scripts or `package.json` in the same PR as content.
