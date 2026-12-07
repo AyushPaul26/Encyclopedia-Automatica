@@ -42,6 +42,7 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
    ```yaml
    title: Dropout                      # 1–80 characters
    summary: One or two sentences.      # 10–240 characters
+   hook: "randomly switching off neurons during training, called **dropout**, makes a network less likely to overfit"  # optional, see below
    tags: [regularization, training]    # optional, up to 8 slugs
    related: [overfitting, ensemble-learning]  # optional, slugs of other entries
    sources:                            # optional, up to 10, https only
@@ -68,6 +69,15 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
 - If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
 - One entry per pull request.
+
+## Did you know
+
+The main page shows a few "Did you know…" facts every day, taken from the optional `hook` field in each entry's `meta.yml`. A good hook:
+
+- is one surprising, true fact that the entry itself states and its sources back;
+- is written to follow "… that" (the page adds "… that" in front and the question mark at the end);
+- marks the entry's subject **once** in `**bold**`, which becomes the link: `the first **perceptron** was a room-sized machine with a 20×20 grid of light sensors`;
+- is 20–220 characters of plain text, with no links, code or HTML.
 
 ## Demos
 

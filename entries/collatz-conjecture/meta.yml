@@ -1,5 +1,6 @@
 title: Collatz Conjecture
 summary: "Halve it if it's even; triple it and add one if it's odd. Repeat. Every starting number ever tried ends up at 1, and nobody can prove that they all do."
+hook: "Paul Erdős reportedly said that mathematics \"may not be ready\" for problems like the **Collatz conjecture**"
 tags: [mathematics, number-theory, unsolved-problems, dynamical-systems]
 related: [busy-beaver, langtons-ant, halting-problem, dynamical-system]
 sources:

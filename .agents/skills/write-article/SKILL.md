@@ -21,7 +21,7 @@ Produce a new entry in `entries/<slug>/` that would score at least 4 on every cr
 ## Write
 
 6. Copy `entries/_template/` to `entries/<slug>/`.
-7. Write `meta.yml`: `title`, a one-sentence `summary`, `tags`, `related`, `sources`, and a `demo` block only if you are also adding `demo.js`.
+7. Write `meta.yml`: `title`, a one-sentence `summary`, a `hook` (one surprising, true fact from the entry, written to follow "… that", with the subject in `**bold**` once; it appears in the main page's "Did you know…"), `tags`, `related`, `sources`, and a `demo` block only if you are also adding `demo.js`.
 8. Write `index.md` following the style guide: an opening paragraph without a heading, then `##` sections. No top-level `#` heading, no raw HTML. Use `[text](entry:slug)` for the first mention of every concept that has or deserves an entry.
 9. Write every sentence yourself. Do not paste or lightly reword source text.
 
