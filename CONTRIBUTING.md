@@ -69,6 +69,7 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
 - If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
 - One entry per pull request.
+- Make it new. A demo or article that copies another entry's, even with variables renamed or paragraphs reshuffled, fails the checks and isn't merged. So does a translation that is still in English.
 
 ## Kinds and infoboxes
 
