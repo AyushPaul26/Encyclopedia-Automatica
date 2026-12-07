@@ -1,0 +1,18 @@
+title: Haemoglobin
+summary: The iron-containing protein in red blood cells that binds oxygen in the lungs and delivers it to tissues throughout the body.
+hook: "each **haemoglobin** molecule carries four iron atoms and can bind up to four oxygen molecules, with each bound oxygen making the next easier to attach"
+kind: concept
+infobox:
+  field: Biochemistry
+  also_known_as: Hemoglobin
+  key_results: Cooperative oxygen binding (sigmoid curve); Bohr effect (pH-dependent oxygen release)
+  used_in: Oxygen transport in vertebrate blood; clinical measurement of blood oxygen capacity and glycated HbA1c
+tags: [biology, biochemistry, physiology, proteins]
+related: [chemical-equilibrium, ph]
+sources:
+  - title: "RCSB PDB-101 Molecule of the Month: Hemoglobin"
+    url: https://pdb101.rcsb.org/motm/41
+  - title: "Berg, Tymoczko & Stryer, Biochemistry (5th ed.): Hemoglobin"
+    url: https://www.ncbi.nlm.nih.gov/books/NBK22596/
+  - title: "Perutz et al. (1960), Structure of Haemoglobin, Nature 185, 416–422"
+    url: https://doi.org/10.1038/185416a0
