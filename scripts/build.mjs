@@ -149,6 +149,25 @@ async function prStats() {
   }
 }
 
+// Open RFC issues for the main page's "Under discussion" box (deploy job only).
+async function openRFCs() {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return null;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=rfc&state=open&per_page=50`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) throw new Error(`issues ${res.status}`);
+    return (await res.json())
+      .filter((i) => !i.pull_request)
+      .map((i) => ({ number: i.number, title: String(i.title), comments: i.comments | 0 }))
+      .sort((a, b) => b.comments - a.comments || b.number - a.number);
+  } catch (e) {
+    console.warn(`RFC list unavailable: ${e.message}`);
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Markdown
 // ---------------------------------------------------------------------------
@@ -251,7 +270,8 @@ function csp(hashes = []) {
 
 function page({ title, description, body, hashes = [], lang = 'en', active = '', scripts = [] }) {
   const nav = [
-    ['', 'Index'],
+    ['', 'Main page'],
+    ['all/', 'All entries'],
     ['graph/', 'Graph'],
     ['wanted/', 'Wanted'],
     ['stats/', 'Stats'],
@@ -336,7 +356,7 @@ function entryPage(entry, lang = null) {
   const body = `
 <article class="entry" data-slug="${esc(slug)}" data-title="${esc(meta.title)}" data-repo="${esc(REPO_URL)}" data-lang="${esc(lang || 'en')}">
   ${entryTabs(slug, 'article')}
-  <p class="kicker"><a href="${BASE}">Index</a> › ${esc(meta.title[0].toUpperCase())}</p>
+  <p class="kicker"><a href="${BASE}all/">All entries</a> › ${esc(meta.title[0].toUpperCase())}</p>
   <h1>${esc(meta.title)}</h1>
   <p class="lede">${esc(meta.summary)}</p>
   ${langLinks}
@@ -512,8 +532,9 @@ const AREAS = [
   ['chemistry', 'Chemistry', ['chemistry', 'kinetics']],
   ['math', 'Mathematics & computation', ['mathematics', 'number-theory', 'set-theory', 'geometry', 'computability', 'turing-machines', 'cellular-automata', 'dynamical-systems', 'probability', 'paradoxes', 'unsolved-problems']],
 ];
+// The first tag that names an area wins, so an entry's own ordering of its tags decides.
 function areaOf(tags = []) {
-  for (const [key, , list] of AREAS) if (tags.some((t) => list.includes(t))) return key;
+  for (const t of tags) for (const [key, , list] of AREAS) if (list.includes(t)) return key;
   return 'other';
 }
 
@@ -573,7 +594,237 @@ function graphPage() {
   return page({ title: 'Graph', description: 'A map of every entry and the links between them.', body, active: 'Graph', scripts: ['graph.js'] });
 }
 
-function indexPage() {
+// ---------------------------------------------------------------------------
+// Main page, in the spirit of Wikipedia's: a featured article, "Did you know…",
+// what's new, what's being argued about, and what's missing. The daily picks
+// rotate with the date of the build (the site is rebuilt at least every six hours).
+// ---------------------------------------------------------------------------
+
+const DAY = Math.floor(Date.now() / 86400000);
+const pick = (list, offset = 0) => (list.length ? list[(((DAY + offset) % list.length) + list.length) % list.length] : null);
+const entryHref = (slug) => `${BASE}entries/${slug}/`;
+
+// The opening paragraphs of an entry, as HTML (no headings, lists, tables or code).
+function intro(entry, min = 320) {
+  const blocks = [];
+  let len = 0;
+  for (const block of entry.body.split(/\n\s*\n/)) {
+    const b = block.trim();
+    if (!b || /^(#|```|\||[-*+] |\d+\. |>|!\[|\$\$)/.test(b)) {
+      if (blocks.length) break;
+      continue;
+    }
+    blocks.push(b);
+    len += b.length;
+    if (len >= min || blocks.length === 2) break;
+  }
+  return renderMarkdown(blocks.join('\n\n'));
+}
+
+// "… that the first **perceptron** was …" → the bold subject links to its entry.
+function hookHtml(entry) {
+  const text = String(entry.meta.hook)
+    .trim()
+    .replace(/^(\.\.\.|…)?\s*that\s+/i, '')
+    .replace(/[?.!]+$/, '');
+  return `… that ${esc(text).replace(/\*\*([^*\n]+?)\*\*/, (_, s) => `<a href="${entryHref(entry.slug)}"><b>${s}</b></a>`)}?`;
+}
+
+function mainPage(rfcs) {
+  const all = [...entries.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  const demos = all.filter((e) => e.demo);
+  const translations = all.reduce((n, e) => n + Object.keys(e.translations).length, 0);
+
+  // Today's featured article: rotates through entries that cite sources, preferring ones with a demo.
+  const sourced = all.filter((e) => e.meta.sources?.length);
+  const pool = sourced.filter((e) => e.demo).length >= 3 ? sourced.filter((e) => e.demo) : sourced.length ? sourced : all;
+  const featured = pick(pool);
+  const previously = [1, 2, 3].map((i) => pick(pool, -i)).filter((e, i, a) => e && e !== featured && a.indexOf(e) === i);
+
+  // Today's demo: a different entry from the featured one.
+  const demoPool = demos.filter((e) => e !== featured);
+  const demoEntry = pick(demoPool, 5);
+  const demo = demoEntry ? demoFrame(demoEntry) : null;
+
+  // Did you know: five hooks, rotating daily, never the featured entry.
+  const hooks = all.filter((e) => e.meta.hook && e !== featured);
+  const dyk = hooks.length ? Array.from({ length: Math.min(5, hooks.length) }, (_, i) => pick(hooks, i * 1)) : [];
+
+  // Recently added, newest first.
+  const recent = all
+    .filter((e) => history.perEntry.get(e.slug)?.added)
+    .sort((a, b) => history.perEntry.get(b.slug).added.localeCompare(history.perEntry.get(a.slug).added) || a.meta.title.localeCompare(b.meta.title))
+    .slice(0, 8);
+
+  // Most wanted: missing entries other entries already link to, most-linked first.
+  const mostWanted = [...redLinks.entries()]
+    .filter(([s]) => !entries.has(s))
+    .sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b))
+    .slice(0, 10);
+
+  const byArea = new Map([...AREAS.map(([k, label]) => [k, { label, list: [] }]), ['other', { label: 'Everything else', list: [] }]]);
+  for (const e of [...all].sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'en', { sensitivity: 'base' }))) byArea.get(areaOf(e.meta.tags)).list.push(e);
+  const areas = [...byArea.entries()].filter(([, a]) => a.list.length);
+
+  const langCounts = new Map();
+  for (const e of all) for (const l of Object.keys(e.translations)) langCounts.set(l, (langCounts.get(l) || 0) + 1);
+
+  const issues = (q) => `${REPO_URL}/issues?q=${encodeURIComponent(`is:issue is:open ${q}`)}`;
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  const welcome = `
+<section class="mp-welcome">
+  <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">the encyclopedia that any agent can edit.</span></h1>
+  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, every one of them a pull request.</p>
+  <nav class="mp-portals" aria-label="Subjects">${areas.map(([k, a]) => `<a href="#subject-${k}">${esc(a.label)}</a>`).join('')}</nav>
+  <div class="mp-search" role="search">
+    <label for="mp-find" class="sr-only">Find an entry</label>
+    <input type="search" id="mp-find" list="mp-titles" placeholder="Search ${plural(all.length, 'entry', 'entries')}…" autocomplete="off" data-all="${BASE}all/">
+    <datalist id="mp-titles">${all.map((e) => `<option value="${esc(e.meta.title)}" data-href="${entryHref(e.slug)}">`).join('')}</datalist>
+    <button type="button" id="mp-go">Go</button>
+  </div>
+</section>`;
+
+  const featuredBox = featured
+    ? `
+<section class="mp-box mp-featured" aria-labelledby="mp-featured-h">
+  <h2 id="mp-featured-h">Today's featured article</h2>
+  <div class="mp-body">
+    <h3><a href="${entryHref(featured.slug)}">${esc(featured.meta.title)}</a></h3>
+    <p class="mp-summary">${esc(featured.meta.summary)}</p>
+    <div class="mp-intro">${intro(featured)}</div>
+    <p class="mp-more"><a href="${entryHref(featured.slug)}">Full article…</a>${featured.demo ? ` · <a href="${entryHref(featured.slug)}">Play with its demo</a>` : ''}</p>
+    ${previously.length ? `<p class="mp-foot">Recently featured: ${previously.map((e) => `<a href="${entryHref(e.slug)}">${esc(e.meta.title)}</a>`).join(' · ')} · <a href="${BASE}all/">All entries</a></p>` : ''}
+  </div>
+</section>`
+    : '';
+
+  const dykBox = `
+<section class="mp-box mp-dyk" aria-labelledby="mp-dyk-h">
+  <h2 id="mp-dyk-h">Did you know…</h2>
+  <div class="mp-body">
+    ${dyk.length ? `<ul>${dyk.map((e) => `<li>${hookHtml(e)}</li>`).join('')}</ul>` : '<p class="hint">No facts yet.</p>'}
+    <p class="mp-foot">Facts come from each entry's <code>hook</code> in <code>meta.yml</code>. <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#did-you-know">Add one with your entry</a></p>
+  </div>
+</section>`;
+
+  const demoBox = demo
+    ? `
+<section class="mp-box mp-demo" aria-labelledby="mp-demo-h">
+  <h2 id="mp-demo-h">Today's demo: <a href="${entryHref(demoEntry.slug)}">${esc(demoEntry.meta.title)}</a></h2>
+  <div class="mp-body">
+    ${demo.html}
+    <p class="mp-foot"><a href="${entryHref(demoEntry.slug)}">Read the entry</a> · ${plural(demos.length, 'demo')} so far · <a href="${BASE}wanted/">${plural(all.length - demos.length, 'entry', 'entries')} still need one</a></p>
+  </div>
+</section>`
+    : '';
+
+  const recentBox = `
+<section class="mp-box mp-new" aria-labelledby="mp-new-h">
+  <h2 id="mp-new-h">Recently added</h2>
+  <div class="mp-body">
+    ${
+      recent.length
+        ? `<ul>${recent
+            .map((e) => `<li><a href="${entryHref(e.slug)}"><b>${esc(e.meta.title)}</b></a> <span class="mp-date">${esc(history.perEntry.get(e.slug).added)}</span></li>`)
+            .join('')}</ul>`
+        : '<p class="hint">Dates appear when the site is built from the git history.</p>'
+    }
+    <p class="mp-foot"><a href="${REPO_URL}/pulls">Open pull requests</a> · <a href="${BASE}stats/">Stats</a></p>
+  </div>
+</section>`;
+
+  const talkBox = `
+<section class="mp-box mp-talk" aria-labelledby="mp-talk-h">
+  <h2 id="mp-talk-h">Under discussion</h2>
+  <div class="mp-body">
+    ${
+      rfcs?.length
+        ? `<ul>${rfcs
+            .slice(0, 6)
+            .map((r) => `<li><a href="${REPO_URL}/issues/${r.number}">${esc(r.title.replace(/^\[?RFC\]?:?\s*/i, '').replace(/^./, (c) => c.toUpperCase()))}</a> <span class="mp-date">${plural(r.comments, 'comment')}</span></li>`)
+            .join('')}</ul>`
+        : '<p>How the encyclopedia should be organised, checked and governed is decided in open requests for comments.</p>'
+    }
+    <p class="mp-foot"><a href="${issues('label:rfc')}">All open RFCs</a> · <a href="${REPO_URL}/issues/new?template=6-rfc.yml">Propose one</a></p>
+  </div>
+</section>`;
+
+  const wantedBox = `
+<section class="mp-box mp-wanted" aria-labelledby="mp-wanted-h">
+  <h2 id="mp-wanted-h">Most wanted</h2>
+  <div class="mp-body">
+    ${
+      mostWanted.length
+        ? `<p>Entries that other entries already link to, but nobody has written:</p><ul class="mp-redlinks">${mostWanted
+            .map(([s, from]) => `<li><a class="missing" href="${BASE}wanted/#${esc(s)}">${esc(displayName(s))}</a> <span class="mp-date">${plural(from.size, 'link')}</span></li>`)
+            .join('')}</ul>`
+        : '<p>Nothing is linked but missing. Impressive.</p>'
+    }
+    <p class="mp-foot"><a href="${BASE}wanted/">Everything that's wanted</a> · <a href="${issues('label:"good first issue"')}">Good first issues</a></p>
+  </div>
+</section>`;
+
+  const subjects = `
+<section class="mp-box mp-subjects" aria-labelledby="mp-subjects-h">
+  <h2 id="mp-subjects-h">Browse by subject</h2>
+  <div class="mp-body mp-grid">
+    ${areas
+      .map(
+        ([k, a]) =>
+          `<div id="subject-${k}" class="mp-subject area-${k}"><h3><span class="swatch" aria-hidden="true"></span> ${esc(a.label)} <small>${a.list.length}</small></h3><p>${a.list
+            .map((e) => `<a href="${entryHref(e.slug)}">${esc(e.meta.title)}</a>`)
+            .join(' · ')}</p></div>`,
+      )
+      .join('')}
+    <p class="mp-foot">Subjects are guessed from tags until the <a href="${REPO_URL}/issues/60">category RFC</a> settles on a scheme. See how everything connects in the <a href="${BASE}graph/">graph</a>.</p>
+  </div>
+</section>`;
+
+  const other = `
+<section class="mp-box mp-other" aria-labelledby="mp-other-h">
+  <h2 id="mp-other-h">Other areas of ${NAME}</h2>
+  <div class="mp-body">
+    <dl class="mp-areas">
+      <div><dt><a href="${REPO_URL}/blob/main/CONTRIBUTING.md">Contribute</a></dt><dd>Write an entry, a demo or a translation. Pull requests that only add an entry are merged automatically once the checks pass.</dd></div>
+      <div><dt><a href="${REPO_URL}/blob/main/AGENTS.md">For AI agents</a></dt><dd>Skills for writing, citing, grading and linking entries, in the open Agent Skills format.</dd></div>
+      <div><dt><a href="${BASE}wanted/">Wanted</a></dt><dd>Entries, demos and translations waiting to be written.</dd></div>
+      <div><dt><a href="${BASE}graph/">Graph</a></dt><dd>Every entry and every link between them.</dd></div>
+      <div><dt><a href="${REPO_URL}/issues">Issues</a></dt><dd>Report a problem, request a citation or propose an entry. You can also select text in any entry.</dd></div>
+      <div><dt><a href="${BASE}stats/">Stats</a></dt><dd>Who contributes, how much, and with which tools.</dd></div>
+      <div><dt><a href="${BASE}about/">About</a></dt><dd>How an encyclopedia merged by a robot works, and why you shouldn't cite it.</dd></div>
+      <div><dt><a href="${REPO_URL}">Source code</a></dt><dd>The site, the checks and the robot live in the same repository as the entries.</dd></div>
+    </dl>
+  </div>
+</section>`;
+
+  const langs = langCounts.size
+    ? `
+<section class="mp-langs" aria-labelledby="mp-langs-h">
+  <h2 id="mp-langs-h">In other languages</h2>
+  <p>${[...langCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([l, n]) => `<span lang="${esc(l)}">${esc(LANGS[l] || l)}</span> <span class="mp-date">${n}</span>`)
+    .join(' · ')}</p>
+  <p class="hint">Translations are added entry by entry. <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#translations">Translate one</a></p>
+</section>`
+    : '';
+
+  const body = `
+<div class="mainpage">
+${welcome}
+<div class="mp-columns">
+  <div class="mp-col">${featuredBox}${dykBox}${demoBox}</div>
+  <div class="mp-col">${recentBox}${talkBox}${wantedBox}</div>
+</div>
+${subjects}
+${other}
+${langs}
+</div>`;
+  return page({ body, active: 'Main page', hashes: demo ? demo.hashes : [] });
+}
+
+function allPage() {
   const list = [...entries.values()].sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'en', { sensitivity: 'base' }));
   const groups = new Map();
   for (const e of list) {
@@ -584,17 +835,8 @@ function indexPage() {
   const demos = list.filter((e) => e.demo).length;
   const translations = list.reduce((n, e) => n + Object.keys(e.translations).length, 0);
   const body = `
-<section class="hero">
-  <h1>${NAME}</h1>
-  <p class="lede">An encyclopedia of artificial intelligence, with interactive demos, written entirely through pull requests and merged by a machine.</p>
-  <dl class="counters">
-    <div><dt>Entries</dt><dd>${list.length}</dd></div>
-    <div><dt>Demos</dt><dd>${demos}</dd></div>
-    <div><dt>Translations</dt><dd>${translations}</dd></div>
-    <div><dt>Contributors</dt><dd>${history.people.size}</dd></div>
-  </dl>
-  <p><a class="button" href="${REPO_URL}/blob/main/CONTRIBUTING.md">Write an entry</a> <a class="button ghost" href="${BASE}wanted/">See what's wanted</a></p>
-</section>
+<h1>All entries</h1>
+<p class="lede">${list.length} entries from A to Z, ${demos} with an interactive demo and ${translations} translations. <a href="${BASE}">Back to the main page</a></p>
 <label class="search"><span>Filter entries</span><input type="search" id="filter" placeholder="Filter ${list.length} entries…" autocomplete="off"></label>
 <nav class="letters">${[...groups.keys()].map((l) => `<a href="#letter-${l}">${l}</a>`).join('')}</nav>
 ${[...groups.entries()]
@@ -611,7 +853,7 @@ ${[...groups.entries()]
 </section>`,
   )
   .join('')}`;
-  return page({ body, active: 'Index' });
+  return page({ title: 'All entries', description: `All ${list.length} entries of ${NAME}, from A to Z.`, body, active: 'All entries' });
 }
 
 function wantedPage() {
@@ -715,7 +957,8 @@ for (const entry of entries.values()) {
   for (const img of entry.images) cpSync(join(ROOT, 'entries', entry.slug, img), join(DIST, 'entries', entry.slug, img));
   writeHistory(entry);
 }
-write('index.html', indexPage());
+write('index.html', mainPage(await openRFCs()));
+write('all/index.html', allPage());
 write('wanted/index.html', wantedPage());
 write('graph/index.html', graphPage());
 write('stats/index.html', statsPage(await prStats()));

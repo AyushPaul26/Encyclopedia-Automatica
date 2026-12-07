@@ -1,5 +1,6 @@
 title: Overfitting
 summary: When a model learns its training examples so closely, noise included, that it gets worse at the thing that matters, which is predicting data it hasn't seen.
+hook: "a model can get worse at predicting new data by learning its training examples too well, which is called **overfitting**"
 tags: [machine-learning, generalization, foundations]
 related: [underfitting, regularization, cross-validation, bias-variance-tradeoff, dropout]
 sources:

@@ -80,3 +80,16 @@ test('file names in reasons are inert', () => {
   for (const reason of r.reasons) assert.ok(!/[<>\n]/.test(reason.replace('entries/<slug>/', '')), reason);
   assert.ok(r.reasons[0].includes('`entries/<slug>/`'));
 });
+
+test('hook: one bold subject, plain text, sensible length', () => {
+  const base = { title: 'Softmax', summary: 'A function that turns scores into probabilities.' };
+  const ok = (hook) => assert.deepEqual(validateMeta({ ...base, hook }), [], hook);
+  const bad = (hook) => assert.equal(validateMeta({ ...base, hook }).length, 1, String(hook));
+  ok('raising the temperature of a **softmax** makes output more varied');
+  bad('raising the temperature of a softmax makes output more varied'); // no bold subject
+  bad('**softmax** and **temperature** are both bold here, which is two');
+  bad('a **softmax** hook with <script> in it, which is not allowed');
+  bad('a **softmax** hook with a [link](https://example.org) in it');
+  bad('**short**');
+  bad(42);
+});

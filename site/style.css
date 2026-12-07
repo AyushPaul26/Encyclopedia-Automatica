@@ -201,3 +201,58 @@ main:has(.graph-page) { max-width: 72rem; }
 .select-hint { margin-top: 2rem; }
 @media (max-width: 520px) { .select-bar { flex-direction: column; } }
 .select-bar a[hidden] { display: none; }
+
+/* Main page */
+main:has(.mainpage) { max-width: 72rem; }
+.mp-welcome { text-align: center; padding: 0.5rem 0 1.25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.5rem; }
+.mp-welcome h1 { margin: 0.2rem 0 0.4rem; font-weight: 400; }
+.mp-hello { display: block; font-variant: small-caps; font-weight: 600; font-size: clamp(2rem, 5.5vw, 3rem); }
+.mp-tagline { display: block; font-size: clamp(1.05rem, 2.6vw, 1.35rem); color: var(--muted); font-style: italic; letter-spacing: 0; }
+.mp-count { font: 0.95rem var(--sans); color: var(--muted); margin: 0.4rem 0 0.8rem; }
+.mp-portals { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.2rem; font: 600 0.9rem var(--sans); }
+.mp-portals a { text-decoration: none; }
+.mp-search { display: flex; max-width: 32rem; margin: 1rem auto 0; gap: 0.4rem; }
+.mp-search input { flex: 1; min-width: 0; padding: 0.6rem 0.9rem; font: 1rem var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 6px; }
+.mp-search button { font: 600 0.95rem var(--sans); padding: 0 1.1rem; border: none; border-radius: 6px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+
+.mp-columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.mp-col { display: grid; gap: 1.25rem; }
+@media (max-width: 860px) { .mp-columns { grid-template-columns: 1fr; } }
+
+.mp-box { --hue: #6b655a; background: var(--card); border: 1px solid color-mix(in srgb, var(--hue) 35%, var(--rule)); border-radius: 6px; overflow: hidden; margin-bottom: 1.25rem; }
+.mp-col .mp-box { margin-bottom: 0; }
+.mp-box > h2 { margin: 0; padding: 0.45rem 0.9rem; font-size: 1.05rem; border-bottom: 1px solid color-mix(in srgb, var(--hue) 35%, var(--rule)); background: color-mix(in srgb, var(--hue) 14%, var(--card)); }
+.mp-box > h2 a { color: inherit; }
+.mp-body { padding: 0.6rem 0.95rem 0.8rem; font-size: 0.97rem; }
+.mp-body > p:first-child { margin-top: 0.3rem; }
+.mp-body ul { padding-left: 1.1rem; margin: 0.4rem 0; }
+.mp-body li { margin-bottom: 0.45rem; }
+.mp-featured { --hue: #2e7d4f; }
+.mp-dyk { --hue: #1c7a82; }
+.mp-new { --hue: #7b6fa8; }
+.mp-talk { --hue: #b4441f; }
+.mp-wanted { --hue: #c0392b; }
+.mp-demo { --hue: #d4a72c; }
+.mp-subjects, .mp-other { --hue: #6b655a; }
+.mp-featured h3 { font-size: 1.45rem; margin: 0.3rem 0 0.2rem; }
+.mp-featured h3 a { color: var(--ink); text-decoration: none; }
+.mp-featured h3 a:hover { text-decoration: underline; }
+.mp-summary { font-style: italic; color: var(--muted); margin: 0 0 0.6rem; }
+.mp-intro p { margin: 0 0 0.6rem; }
+.mp-more { font: 600 0.9rem var(--sans); margin: 0.2rem 0 0.4rem; }
+.mp-foot { font: 0.82rem/1.5 var(--sans); color: var(--muted); border-top: 1px dotted var(--rule); padding-top: 0.5rem; margin: 0.6rem 0 0; }
+.mp-date { font: 0.78rem var(--sans); color: var(--muted); white-space: nowrap; }
+.mp-sub { font-size: 0.88rem; color: var(--muted); }
+.mp-redlinks { columns: 2 9rem; }
+.mp-redlinks li { break-inside: avoid; }
+.mp-demo .demo { margin: 0.3rem 0 0; }
+.mp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.4rem 1.5rem; }
+.mp-grid .mp-foot { grid-column: 1 / -1; }
+.mp-subject h3 { font-size: 1rem; margin: 0.5rem 0 0.2rem; display: flex; align-items: center; gap: 0.4rem; }
+.mp-subject h3 small { font: 0.78rem var(--sans); color: var(--muted); font-weight: 400; }
+.mp-subject p { margin: 0; font-size: 0.92rem; line-height: 1.7; }
+.mp-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.2rem 1.5rem; margin: 0.3rem 0; }
+.mp-areas dt { font-weight: 600; margin-top: 0.4rem; }
+.mp-areas dd { margin: 0; font: 0.85rem/1.45 var(--sans); color: var(--muted); }
+.mp-langs { text-align: center; font: 0.95rem var(--sans); }
+.mp-langs h2 { border: none; font-size: 1.1rem; margin-top: 1rem; }

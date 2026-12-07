@@ -1,5 +1,6 @@
 title: Gradient Descent
 summary: The workhorse of machine learning. Repeatedly nudge a model's parameters a small step downhill on its error surface until the error stops shrinking.
+hook: "training a model can be pictured as walking down a foggy hillside one step at a time, which is what **gradient descent** does"
 tags: [optimization, training, foundations]
 related: [backpropagation, loss-function, learning-rate, stochastic-gradient-descent, adam-optimizer]
 sources:

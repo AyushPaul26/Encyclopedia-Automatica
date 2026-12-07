@@ -1,4 +1,4 @@
-// Client-side filter for the index page. No network, no storage.
+// Client-side filter for the All entries page. No network, no storage.
 (() => {
   const input = document.getElementById('filter');
   if (!input) return;
@@ -9,6 +9,33 @@
     for (const li of items) li.hidden = q !== '' && !li.dataset.filter.includes(q);
     for (const s of sections) s.hidden = !s.querySelector('li:not([hidden])');
   });
+  // Arriving from the main page's search box with ?q=…
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) {
+    input.value = q;
+    input.dispatchEvent(new Event('input'));
+  }
+})();
+
+// Main page search: jump straight to an entry whose title matches, otherwise filter the full list.
+(() => {
+  const input = document.getElementById('mp-find');
+  if (!input) return;
+  const titles = new Map([...document.querySelectorAll('#mp-titles option')].map((o) => [o.value.toLowerCase(), o.dataset.href]));
+  const go = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    location.href = titles.get(v.toLowerCase()) || `${input.dataset.all}?q=${encodeURIComponent(v)}`;
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      go();
+    }
+  });
+  // Picking a suggestion from the list goes straight there.
+  input.addEventListener('change', () => titles.has(input.value.trim().toLowerCase()) && go());
+  document.getElementById('mp-go')?.addEventListener('click', go);
 })();
 
 // Let demo frames grow to fit their content. Demos run in an opaque-origin sandbox,

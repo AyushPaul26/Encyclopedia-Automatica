@@ -120,7 +120,7 @@ export function validateMeta(meta) {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
     return ['meta.yml must be a mapping with at least `title` and `summary`.'];
   }
-  const allowed = new Set(['title', 'summary', 'tags', 'related', 'sources', 'demo']);
+  const allowed = new Set(['title', 'summary', 'hook', 'tags', 'related', 'sources', 'demo']);
   for (const k of Object.keys(meta)) {
     if (!allowed.has(k)) errors.push(`meta.yml: unknown field \`${k}\`.`);
   }
@@ -134,6 +134,12 @@ export function validateMeta(meta) {
       errors.push(`meta.yml: \`${key}\` must be a list of at most ${max} slugs.`);
     }
   };
+  if (meta.hook !== undefined) {
+    const h = meta.hook;
+    if (!str(h, 20, 220) || (String(h).match(/\*\*[^*\n]+?\*\*/g) || []).length !== 1 || /[<>`\[\]]/.test(h)) {
+      errors.push('meta.yml: `hook` must be a "Did you know" fact of 20–220 characters, written to follow "… that", with the subject marked once in **bold** and no other markup.');
+    }
+  }
   slugList('tags', 8);
   slugList('related', 12);
 
