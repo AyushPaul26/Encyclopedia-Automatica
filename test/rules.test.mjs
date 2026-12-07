@@ -73,3 +73,10 @@ test('demo checks', () => {
   assert.ok(validateDemo('// <!-- x').length);
   assert.ok(validateDemo('   ').length);
 });
+
+test('file names in reasons are inert', () => {
+  const r = classifyPR([{ filename: 'docs/`@everyone`<img src=x>\nhi.md', status: 'added' }]);
+  assert.equal(r.lane, 'engine');
+  for (const reason of r.reasons) assert.ok(!/[<>\n]/.test(reason.replace('entries/<slug>/', '')), reason);
+  assert.ok(r.reasons[0].includes('`entries/<slug>/`'));
+});

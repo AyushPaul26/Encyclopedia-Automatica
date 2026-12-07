@@ -13,7 +13,7 @@ const { HEAD_SHA, WORKFLOW_PATH } = process.env;
 const gh = client();
 const SITE_URL = (process.env.SITE_URL || `https://${gh.repo.split('/')[0].toLowerCase()}.github.io/${gh.repo.split('/')[1]}/`).replace(/\/?$/, '/');
 const log = (...a) => console.log(...a);
-const clean = (s) => String(s).replace(/[`\r\n<>]/g, '').slice(0, 200);
+const clean = (s) => String(s).replace(/[\r\n]/g, ' ').slice(0, 300);
 
 if (WORKFLOW_PATH !== '.github/workflows/ci.yml') {
   log(`Ignoring run of ${WORKFLOW_PATH}: only the CI workflow on main counts.`);
@@ -55,7 +55,8 @@ if (lane.lane !== 'content') {
     await gh.request('POST', `/repos/{repo}/issues/${n}/comments`, {
       body:
         `🤖 Thanks! This pull request can't be merged automatically, so it will wait for a human maintainer.\n\n` +
-        lane.reasons.map((r) => `- ${clean(r)}`).join('\n') +
+        lane.reasons.slice(0, 15).map((r) => `- ${clean(r)}`).join('\n') +
+        (lane.reasons.length > 15 ? `\n- …and ${lane.reasons.length - 15} more.` : '') +
         `\n\nAutomatic merges only **add new files to a single \`entries/<slug>/\` folder**. ` +
         `If you meant to add an entry, a demo or a translation, see [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md).`,
     });

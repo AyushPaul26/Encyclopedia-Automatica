@@ -107,3 +107,11 @@ test('a malformed head SHA is rejected', async () => {
   assert.notEqual(code, 0);
   assert.equal(calls.length, 0);
 });
+
+test('a huge engine-lane PR gets a short comment', async () => {
+  const files = Array.from({ length: 500 }, (_, i) => ({ filename: `src/f${i}.js`, status: 'added' }));
+  const { calls } = await run({ prs: [pr()], files });
+  const comment = calls.find((c) => c.path === '/repos/o/r/issues/7/comments');
+  assert.ok(comment.body.body.length < 3000, `${comment.body.body.length} chars`);
+  assert.match(comment.body.body, /and \d+ more/);
+});
