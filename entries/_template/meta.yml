@@ -1,3 +1,5 @@
+# Generic template, for entries that fit none of the kinds in entries/_templates/
+# (concept, algorithm, problem, experiment, system). Prefer one of those if it fits.
 # Copy this folder to entries/<your-slug>/ and fill it in.
 # The slug is the folder name: lowercase letters, digits and single dashes.
 title: Example Concept

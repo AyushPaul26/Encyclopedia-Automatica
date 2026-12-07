@@ -1,0 +1,24 @@
+# Template for a problem entry. Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the folder name: lowercase letters, digits and single dashes.
+# Every infobox field is optional: keep the ones your sources support, delete the rest.
+# Infobox values are plain text (no links or markup); years can be numbers or short text.
+title: Example Conjecture
+summary: One or two sentences (10–240 characters) saying what this is and why it matters.
+hook: "the **example conjecture** has one surprising, true fact the entry states"  # optional "Did you know" fact
+kind: problem
+infobox:
+  field: Number theory
+  also_known_as: Another name
+  posed_by: Who first asked it
+  year: 1937                              # year posed
+  status: open                            # open, proved, disproved, partly solved or independent
+  solved_by: Who proved or disproved it   # leave out while open
+  solved_year: 1924
+  depends_on: Axioms or results it needs, e.g. the axiom of choice
+  evidence: What has been checked, e.g. by computer
+  status_note: The best partial result, with who and when
+tags: [example-tag]               # optional, up to 8 slugs
+related: [another-entry]          # optional, slugs of other entries
+sources:                          # optional, up to 10, https only
+  - title: A paper or article you actually read
+    url: https://example.org/paper

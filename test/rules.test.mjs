@@ -1,6 +1,8 @@
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import YAML from 'yaml';
 import assert from 'node:assert/strict';
-import { classifyPR, isSafeHref, validateDemo, validateMarkdown, validateMeta } from '../scripts/lib/rules.mjs';
+import { KINDS, classifyPR, isSafeHref, validateDemo, validateMarkdown, validateMeta } from '../scripts/lib/rules.mjs';
 
 const add = (filename) => ({ filename, status: 'added' });
 
@@ -92,4 +94,33 @@ test('hook: one bold subject, plain text, sensible length', () => {
   bad('a **softmax** hook with a [link](https://example.org) in it');
   bad('**short**');
   bad(42);
+});
+
+test('kind and infobox', () => {
+  const base = { title: 'Collatz conjecture', summary: 'Halve it if even, triple and add one if odd.' };
+  const errs = (extra) => validateMeta({ ...base, ...extra });
+  assert.deepEqual(errs({ kind: 'problem', infobox: { posed_by: 'Lothar Collatz', year: 1937, status: 'open' } }), []);
+  assert.deepEqual(errs({ kind: 'concept' }), []);
+  assert.deepEqual(errs({ kind: 'problem', infobox: { year: 'around 1801' } }), []);
+  assert.equal(errs({ kind: 'recipe' }).length, 1);
+  assert.equal(errs({ infobox: { year: 1937 } }).length, 1); // infobox without kind
+  assert.equal(errs({ kind: 'problem', infobox: { inventor: 'x' } }).length, 1); // not a problem field
+  assert.equal(errs({ kind: 'problem', infobox: { status: 'probably true' } }).length, 1);
+  assert.equal(errs({ kind: 'concept', infobox: { field: '<b>AI</b>' } }).length, 1);
+  assert.equal(errs({ kind: 'concept', infobox: { field: '' } }).length, 1);
+  assert.equal(errs({ kind: 'concept', infobox: ['field'] }).length, 1);
+  assert.equal(errs({ kind: 'concept', infobox: { year: 3000 } }).length, 1);
+});
+
+test('every kind has a template whose meta.yml is valid and uses that kind', () => {
+  const dir = new URL('../entries/_templates/', import.meta.url);
+  const kinds = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  assert.deepEqual(kinds, Object.keys(KINDS).sort());
+  for (const k of kinds) {
+    const meta = YAML.parse(readFileSync(new URL(`${k}/meta.yml`, dir), 'utf8'));
+    assert.equal(meta.kind, k);
+    assert.deepEqual(validateMeta(meta), [], k);
+    assert.deepEqual(Object.keys(meta.infobox), Object.keys(KINDS[k].fields), `${k} template lists every field in order`);
+    assert.deepEqual(validateMarkdown(readFileSync(new URL(`${k}/index.md`, dir), 'utf8'), { fileName: `${k}/index.md` }), [], k);
+  }
 });

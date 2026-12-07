@@ -1,6 +1,13 @@
 title: Busy Beaver
 summary: The longest any halting Turing machine with n states can run. Simple to define, impossible to compute in general, and it grows faster than any function a computer can calculate.
 hook: "the fifth **busy beaver** value, 47,176,870 steps, was only confirmed in 2024, by an online collaboration"
+kind: problem
+infobox:
+  field: "Computability theory"
+  posed_by: "Tibor Radó"
+  year: 1962
+  status: "partly solved"
+  status_note: "Uncomputable in general; known for up to 5 states (bbchallenge, 2024)"
 tags: [mathematics, computability, turing-machines, unsolved-problems]
 related: [turing-machine, halting-problem, collatz-conjecture, langtons-ant]
 sources:

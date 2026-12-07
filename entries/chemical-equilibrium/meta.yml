@@ -1,6 +1,11 @@
 title: Chemical Equilibrium
 summary: The state a reversible reaction settles into when the forward and backward reactions run at the same rate, so the amounts of everything stop changing even though molecules keep reacting.
 hook: "at **chemical equilibrium** molecules never stop reacting, even though the amounts of everything stop changing"
+kind: concept
+infobox:
+  field: "Chemistry"
+  key_results: "Law of mass action (Guldberg and Waage, 1864); Le Chatelier's principle (1884)"
+  used_in: "Industrial chemistry such as the Haber–Bosch process, acid–base chemistry"
 tags: [chemistry, thermodynamics, kinetics]
 related: [le-chateliers-principle, reaction-rate, gibbs-free-energy, catalyst, ph]
 sources:

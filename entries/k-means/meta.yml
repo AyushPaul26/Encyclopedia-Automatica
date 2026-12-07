@@ -1,6 +1,13 @@
 title: K-Means Clustering
 summary: An algorithm that splits data into k groups by repeatedly assigning each point to its nearest centre and moving each centre to the middle of its points.
 hook: "the method behind **k-means clustering** was described at Bell Labs in 1957 but not published until 1982"
+kind: algorithm
+infobox:
+  task: "Clustering unlabelled data"
+  introduced_by: "Stuart Lloyd (published 1982)"
+  year: 1957
+  named_by: "James MacQueen, 1967"
+  key_parameters: "k, the number of clusters"
 tags: [machine-learning, unsupervised-learning, clustering]
 related: [clustering, unsupervised-learning, k-nearest-neighbors, dimensionality-reduction]
 sources:

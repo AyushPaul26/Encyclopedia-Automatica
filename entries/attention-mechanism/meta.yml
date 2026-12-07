@@ -1,6 +1,12 @@
 title: Attention Mechanism
 summary: A way for a neural network to decide, for each word it processes, which other words to look at, and how much. Attention is the core operation of the transformer.
 hook: "in 2017 a team at Google showed that a model built only from **attention** layers translated better and trained much faster"
+kind: concept
+infobox:
+  field: "Deep learning, natural language processing"
+  introduced_by: "Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio"
+  year: 2014
+  used_in: "Transformers, large language models"
 tags: [transformers, deep-learning, nlp]
 related: [transformer, self-attention, embedding, recurrent-neural-network, large-language-model]
 sources:

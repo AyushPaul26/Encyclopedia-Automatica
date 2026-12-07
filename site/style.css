@@ -256,3 +256,24 @@ main:has(.mainpage) { max-width: 72rem; }
 .mp-areas dd { margin: 0; font: 0.85rem/1.45 var(--sans); color: var(--muted); }
 .mp-langs { text-align: center; font: 0.95rem var(--sans); }
 .mp-langs h2 { border: none; font-size: 1.1rem; margin-top: 1rem; }
+
+/* Infobox, by kind of entry */
+.infobox { --hue: #6b655a; float: right; clear: right; width: 17.5rem; margin: 0.3rem 0 1.2rem 1.6rem; background: var(--card); border: 1px solid color-mix(in srgb, var(--hue) 35%, var(--rule)); border-radius: 6px; overflow: hidden; font: 0.84rem/1.45 var(--sans); }
+.infobox-kind { margin: 0; padding: 0.3rem 0.8rem; background: color-mix(in srgb, var(--hue) 16%, var(--card)); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; font-weight: 600; }
+.infobox-kind a { color: color-mix(in srgb, var(--hue) 70%, var(--ink)); text-decoration: none; }
+.infobox-title { margin: 0.5rem 0.8rem 0.2rem; font: 600 1.05rem/1.25 var(--serif); }
+.infobox table { width: 100%; border-collapse: collapse; margin: 0.2rem 0 0.4rem; }
+.infobox th, .infobox td { text-align: left; vertical-align: top; padding: 0.3rem 0.8rem; border-top: 1px solid var(--rule); }
+.infobox th { width: 38%; color: var(--muted); font-weight: 500; padding-right: 0.3rem; }
+.infobox .status { font-weight: 600; }
+.infobox .status-open, .infobox .status-partly-solved { color: #b4441f; }
+.infobox .status-proved { color: #2e7d4f; }
+.kind-concept { --hue: #7b6fa8; }
+.kind-algorithm { --hue: #1c7a82; }
+.kind-problem { --hue: #b4441f; }
+.kind-experiment { --hue: #2e7d4f; }
+.kind-system { --hue: #d4a72c; }
+.prose h2 { overflow: hidden; }
+.entry .sources, .entry .related, .entry .tags { clear: both; }
+@media (max-width: 760px) { .infobox { float: none; width: auto; margin: 0 0 1.2rem; } }
+.kind-label { font: 0.72rem var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 0.3rem; }

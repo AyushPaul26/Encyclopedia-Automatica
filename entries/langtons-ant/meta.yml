@@ -1,6 +1,14 @@
 title: Langton's Ant
 summary: An imaginary ant on a grid follows two trivial rules. For about ten thousand steps it makes a chaotic mess, then suddenly starts building a perfectly regular highway, and nobody can prove it always will.
 hook: "**Langton's ant** wanders chaotically for about 10,000 steps, then starts building an endless straight highway"
+kind: system
+infobox:
+  field: "Cellular automata, artificial life"
+  created_by: "Christopher Langton"
+  year: 1986
+  rules: "On white, turn right; on black, turn left; flip the square and step forward"
+  behaviour: "Chaos for about 10,000 steps, then an endless diagonal highway"
+  open_questions: "Does every finite starting pattern end in a highway?"
 tags: [mathematics, cellular-automata, emergence, unsolved-problems]
 related: [cellular-automaton, conways-game-of-life, busy-beaver, collatz-conjecture, emergence]
 sources:

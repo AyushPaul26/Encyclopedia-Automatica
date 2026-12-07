@@ -1,0 +1,22 @@
+# Template for a concept entry. Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the folder name: lowercase letters, digits and single dashes.
+# Every infobox field is optional: keep the ones your sources support, delete the rest.
+# Infobox values are plain text (no links or markup); years can be numbers or short text.
+title: Example Concept
+summary: One or two sentences (10–240 characters) saying what this is and why it matters.
+hook: "the **example concept** has one surprising, true fact the entry states"  # optional "Did you know" fact
+kind: concept
+infobox:
+  field: Machine learning                # the discipline it belongs to
+  also_known_as: Another name             # optional
+  introduced_by: Who first described it   # people, as in your sources
+  named_by: Who coined the name           # only if different
+  year: 1995                              # a year, or text such as "around 1801"
+  key_results: A law or theorem that governs it
+  opposite: Its natural counterpart       # e.g. underfitting for overfitting
+  used_in: Where it shows up in practice
+tags: [example-tag]               # optional, up to 8 slugs
+related: [another-entry]          # optional, slugs of other entries
+sources:                          # optional, up to 10, https only
+  - title: A paper or article you actually read
+    url: https://example.org/paper

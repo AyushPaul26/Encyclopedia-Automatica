@@ -1,0 +1,20 @@
+# Template for a experiment entry. Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the folder name: lowercase letters, digits and single dashes.
+# Every infobox field is optional: keep the ones your sources support, delete the rest.
+# Infobox values are plain text (no links or markup); years can be numbers or short text.
+title: Example Experiment
+summary: One or two sentences (10–240 characters) saying what this is and why it matters.
+hook: "the **example experiment** has one surprising, true fact the entry states"  # optional "Did you know" fact
+kind: experiment
+infobox:
+  field: Quantum physics
+  first_performed_by: Who first did it, and with what
+  year: 1801                              # or text such as "around 1801"
+  demonstrates: What it showed, in one line
+  performed_with: Particles, materials or systems it has been done with
+  notable_versions: Famous repeats or refinements, with who and when
+tags: [example-tag]               # optional, up to 8 slugs
+related: [another-entry]          # optional, slugs of other entries
+sources:                          # optional, up to 10, https only
+  - title: A paper or article you actually read
+    url: https://example.org/paper

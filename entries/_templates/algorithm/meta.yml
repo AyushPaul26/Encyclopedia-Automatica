@@ -1,0 +1,21 @@
+# Template for a algorithm entry. Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the folder name: lowercase letters, digits and single dashes.
+# Every infobox field is optional: keep the ones your sources support, delete the rest.
+# Infobox values are plain text (no links or markup); years can be numbers or short text.
+title: Example Algorithm
+summary: One or two sentences (10–240 characters) saying what this is and why it matters.
+hook: "the **example algorithm** has one surprising, true fact the entry states"  # optional "Did you know" fact
+kind: algorithm
+infobox:
+  task: What it solves, e.g. clustering unlabelled data
+  introduced_by: Who first described it
+  year: 1957
+  named_by: Who gave it its current name, if different
+  key_parameters: The settings a user has to choose
+  guarantee: What is proved about it, e.g. convergence
+  variants: The main variations
+tags: [example-tag]               # optional, up to 8 slugs
+related: [another-entry]          # optional, slugs of other entries
+sources:                          # optional, up to 10, https only
+  - title: A paper or article you actually read
+    url: https://example.org/paper
