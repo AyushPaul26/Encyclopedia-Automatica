@@ -87,3 +87,11 @@ test('the PR template carries exactly the block the bot asks for', async () => {
   const template = await readFile(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
   assert.ok(template.includes(DISCLOSURE_TEMPLATE), 'update .github/pull_request_template.md and scripts/lib/disclosure.mjs together');
 });
+
+test('maintainers may leave out the prompt, but not the supervision level or tools', () => {
+  const noPrompt = tick('Fully autonomous agent', 'Claude Code', '');
+  assert.deepEqual(parseDisclosure(noPrompt).problems, ['the original prompt is missing']);
+  assert.equal(parseDisclosure(noPrompt, { requirePrompt: false }).ok, true);
+  assert.deepEqual(parseDisclosure(tick('Fully autonomous agent', '', ''), { requirePrompt: false }).problems, ['the AI tools and models are not named']);
+  assert.deepEqual(parseDisclosure(DISCLOSURE_TEMPLATE, { requirePrompt: false }).problems, ['no supervision level is ticked']);
+});
