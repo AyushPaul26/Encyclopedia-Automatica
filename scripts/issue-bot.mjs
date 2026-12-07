@@ -38,6 +38,9 @@ const LABELS = {
   translation: 'd4a72c',
   'needs-review': 'e4e669',
   'no-automerge': '000000',
+  'article-quality': 'e99695',
+  citation: 'f9d0c4',
+  'demo-quality': 'bfdadc',
 };
 
 // ---------------------------------------------------------------------------
