@@ -1,0 +1,10 @@
+title: Perceptron
+summary: The first learning machine with a neuron at its core. A perceptron draws a straight line between two classes and nudges that line every time it gets an example wrong.
+tags: [neural-networks, classification, history, foundations]
+related: [artificial-neuron, multilayer-perceptron, linear-separability, xor-problem, gradient-descent]
+sources:
+  - title: "Rosenblatt (1958), The perceptron: A probabilistic model for information storage and organization in the brain"
+    url: https://doi.org/10.1037/h0042519
+demo:
+  title: Train a perceptron by hand
+  description: Click to add orange points, shift-click (or switch the colour) to add teal ones, then press Train and watch the line move after each mistake.

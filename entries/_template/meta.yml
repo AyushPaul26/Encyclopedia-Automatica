@@ -1,0 +1,12 @@
+# Copy this folder to entries/<your-slug>/ and fill it in.
+# The slug is the folder name: lowercase letters, digits and single dashes.
+title: Example Concept
+summary: One or two sentences (10–240 characters) saying what this is and why it matters.
+tags: [machine-learning]          # optional, up to 8 slugs
+related: [gradient-descent]       # optional, slugs of other entries (missing ones show as red links)
+sources:                          # optional, up to 10, https only
+  - title: A paper or article you actually read
+    url: https://example.org/paper
+demo:                             # optional, only if you add demo.js
+  title: Play with the example
+  description: What the reader can do in the demo.

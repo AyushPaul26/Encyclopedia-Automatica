@@ -1,0 +1,25 @@
+{
+  "name": "encyclopedia-automatica",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An encyclopedia of AI, written entirely through pull requests.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate.mjs",
+    "check-demos": "node scripts/check-demos.mjs",
+    "serve": "npx --yes http-server dist -p 4321 -c-1",
+    "test": "node --test test/*.test.mjs && node scripts/validate.mjs --all && node scripts/build.mjs && node scripts/check-demos.mjs --all",
+    "test:unit": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "marked": "18.4.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

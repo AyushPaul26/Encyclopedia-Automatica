@@ -1,0 +1,193 @@
+// The rules of Encyclopedia Automatica.
+//
+// This file is the single source of truth for what may be auto-merged.
+// It has NO dependencies on purpose: the privileged auto-merge job imports it
+// without running `npm install`, so no package code ever runs with write access.
+
+export const LANGS = {
+  fr: 'Français',
+  es: 'Español',
+  de: 'Deutsch',
+  pt: 'Português',
+  it: 'Italiano',
+  ja: '日本語',
+};
+
+export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MAX_SLUG = 60;
+
+export const LIMITS = {
+  textFile: 64 * 1024, // index.md, meta.yml, translations
+  demo: 48 * 1024, // demo.js
+  image: 200 * 1024, // each image
+  entry: 400 * 1024, // whole folder
+  images: 3, // images per entry
+};
+
+const IMAGE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(png|jpe?g|webp)$/;
+const TRANSLATION_RE = new RegExp(`^index\\.(${Object.keys(LANGS).join('|')})\\.md$`);
+
+/** Is this a filename allowed inside an entry folder? */
+export function isAllowedEntryFile(name) {
+  return (
+    name === 'index.md' ||
+    name === 'meta.yml' ||
+    name === 'demo.js' ||
+    TRANSLATION_RE.test(name) ||
+    IMAGE_RE.test(name)
+  );
+}
+
+export function isImage(name) {
+  return IMAGE_RE.test(name);
+}
+
+export function translationLang(name) {
+  const m = TRANSLATION_RE.exec(name);
+  return m ? m[1] : null;
+}
+
+export function isValidSlug(slug) {
+  return typeof slug === 'string' && slug.length <= MAX_SLUG && SLUG_RE.test(slug);
+}
+
+/**
+ * Decide which lane a pull request belongs to, from its list of changed files.
+ *
+ * files: [{ filename, status }] as returned by the GitHub "list pull request files" API
+ *        (status is one of added, modified, removed, renamed, copied, changed, unchanged).
+ *
+ * Content lane (auto-merge): every file is ADDED, inside exactly one folder
+ * entries/<slug>/, with an allowed filename. Adding a demo or a translation to an
+ * existing entry is fine; changing or deleting anything is not.
+ *
+ * Everything else is the engine lane and waits for a human.
+ */
+export function classifyPR(files) {
+  const reasons = [];
+  if (!Array.isArray(files) || files.length === 0) {
+    return { lane: 'engine', reasons: ['The PR changes no files.'] };
+  }
+  if (files.length > 3 + LIMITS.images + Object.keys(LANGS).length) {
+    reasons.push(`The PR changes ${files.length} files, which is more than one entry can hold.`);
+  }
+
+  const slugs = new Set();
+  for (const f of files) {
+    const parts = String(f.filename).split('/');
+    if (parts.length !== 3 || parts[0] !== 'entries') {
+      reasons.push(`\`${f.filename}\` is outside \`entries/<slug>/\`.`);
+      continue;
+    }
+    const [, slug, name] = parts;
+    if (!isValidSlug(slug)) {
+      reasons.push(`\`${slug}\` is not a valid slug (lowercase letters, digits and single dashes, max ${MAX_SLUG}).`);
+    }
+    if (!isAllowedEntryFile(name)) {
+      reasons.push(`\`${name}\` is not an allowed file name inside an entry.`);
+    }
+    if (f.status !== 'added') {
+      reasons.push(`\`${f.filename}\` is ${f.status}; automatic merges only add new files.`);
+    }
+    slugs.add(slug);
+  }
+  if (slugs.size > 1) {
+    reasons.push(`The PR touches ${slugs.size} entries (${[...slugs].join(', ')}); one entry per PR.`);
+  }
+
+  if (reasons.length) return { lane: 'engine', reasons };
+  return { lane: 'content', slug: [...slugs][0] };
+}
+
+// ---------------------------------------------------------------------------
+// Entry content rules. Used by the validator in CI and by the build.
+// ---------------------------------------------------------------------------
+
+const HREF_OK = /^(https:\/\/[^\s<>"']+|entry:[a-z0-9-]+|#[A-Za-z0-9_-]*)$/;
+
+export function isSafeHref(href) {
+  return typeof href === 'string' && HREF_OK.test(href);
+}
+
+/**
+ * Validate a parsed meta.yml object. Returns a list of error strings.
+ */
+export function validateMeta(meta) {
+  const errors = [];
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return ['meta.yml must be a mapping with at least `title` and `summary`.'];
+  }
+  const allowed = new Set(['title', 'summary', 'tags', 'related', 'sources', 'demo']);
+  for (const k of Object.keys(meta)) {
+    if (!allowed.has(k)) errors.push(`meta.yml: unknown field \`${k}\`.`);
+  }
+  const str = (v, min, max) => typeof v === 'string' && v.trim().length >= min && v.length <= max;
+  if (!str(meta.title, 1, 80)) errors.push('meta.yml: `title` must be a string of 1–80 characters.');
+  if (!str(meta.summary, 10, 240)) errors.push('meta.yml: `summary` must be a string of 10–240 characters.');
+
+  const slugList = (key, max) => {
+    if (meta[key] === undefined) return;
+    if (!Array.isArray(meta[key]) || meta[key].length > max || !meta[key].every(isValidSlug)) {
+      errors.push(`meta.yml: \`${key}\` must be a list of at most ${max} slugs.`);
+    }
+  };
+  slugList('tags', 8);
+  slugList('related', 12);
+
+  if (meta.sources !== undefined) {
+    if (
+      !Array.isArray(meta.sources) ||
+      meta.sources.length > 10 ||
+      !meta.sources.every(
+        (s) => s && typeof s === 'object' && str(s.title, 1, 200) && typeof s.url === 'string' && /^https:\/\/\S+$/.test(s.url) && s.url.length <= 500,
+      )
+    ) {
+      errors.push('meta.yml: `sources` must be a list of at most 10 `{ title, url }` items with https URLs.');
+    }
+  }
+  if (meta.demo !== undefined) {
+    const d = meta.demo;
+    if (!d || typeof d !== 'object' || !str(d.title, 1, 80) || (d.description !== undefined && !str(d.description, 1, 400))) {
+      errors.push('meta.yml: `demo` must be `{ title, description? }`.');
+    }
+  }
+  return errors;
+}
+
+/**
+ * Validate demo.js source text. The demo is inlined into a sandboxed iframe's
+ * srcdoc, so it must not be able to break out of its <script> element.
+ */
+export function validateDemo(code) {
+  const errors = [];
+  if (/<\/?script/i.test(code) || /<!--/.test(code)) {
+    errors.push('demo.js must not contain `<script`, `</script` or `<!--` (build the strings in pieces if you need them).');
+  }
+  if (code.trim().length === 0) errors.push('demo.js is empty.');
+  return errors;
+}
+
+/** Validate a markdown body (index.md or a translation). */
+export function validateMarkdown(md, { fileName, imageNames = [] }) {
+  const errors = [];
+  if (md.trim().length < 200) errors.push(`${fileName}: an entry needs at least 200 characters of text.`);
+  if (/^#\s/m.test(md)) errors.push(`${fileName}: don't use a top-level \`#\` heading; the title comes from meta.yml. Start at \`##\`.`);
+
+  // Inline links and images: [text](href) / ![alt](src)
+  const linkRe = /(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)>?(?:\s+"[^"]*")?\s*\)/g;
+  for (const m of md.matchAll(linkRe)) {
+    const [, bang, href] = m;
+    if (bang) {
+      if (!imageNames.includes(href)) {
+        errors.push(`${fileName}: image \`${href}\` must be a file in this entry's folder.`);
+      }
+    } else if (!isSafeHref(href)) {
+      errors.push(`${fileName}: link \`${href}\` is not allowed. Use https://…, entry:<slug>, or #anchor.`);
+    }
+  }
+  // Raw HTML is escaped at build time; flag it so authors aren't surprised.
+  if (/<[a-zA-Z][^>]*>/.test(md.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, ''))) {
+    errors.push(`${fileName}: raw HTML is not rendered. Use Markdown only.`);
+  }
+  return errors;
+}

@@ -1,0 +1,494 @@
+// Build the static site into dist/.
+//
+// Safety model (everything in entries/ is written by strangers and merged by a robot):
+//   - Markdown is rendered with raw HTML escaped and only https:, entry: and # links.
+//   - Images must be files inside the entry's own folder.
+//   - Demos run inside <iframe sandbox="allow-scripts" srcdoc="…">: an opaque origin with
+//     no access to the site, no forms, no popups, no top-level navigation. The demo code
+//     is inlined, so there is no standalone URL where it could run on the site's origin.
+//   - Every page carries a Content-Security-Policy <meta> (GitHub Pages can't set headers)
+//     that allows only same-origin assets plus the exact SHA-256 hashes of the inline demo
+//     scripts, and blocks all network requests (connect-src 'none'). srcdoc frames inherit it.
+
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { Marked } from 'marked';
+import YAML from 'yaml';
+import { LANGS, isSafeHref } from './lib/rules.mjs';
+import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
+
+const DIST = join(ROOT, 'dist');
+const SITE = join(ROOT, 'site');
+const BASE = (process.env.BASE_PATH || '/').replace(/\/?$/, '/');
+const REPO = process.env.GITHUB_REPOSITORY || 'yolo-hipster/Encyclopedia-Automatica';
+const REPO_URL = `https://github.com/${REPO}`;
+const NAME = 'Encyclopedia Automatica';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const sha256 = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
+const idify = (s) =>
+  String(s)
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/[\s_]+/g, '-')
+    .slice(0, 60);
+const titleCase = (slug) => slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const write = (rel, content) => {
+  const p = join(DIST, rel);
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, content);
+};
+
+// ---------------------------------------------------------------------------
+// Load entries
+// ---------------------------------------------------------------------------
+
+const entries = new Map();
+const problems = [];
+for (const slug of listSlugs()) {
+  const { entry, errors } = loadEntry(slug);
+  if (errors.length || !entry) {
+    // Should never happen on main (CI blocks it), but never let one bad entry break the site.
+    problems.push(...errors);
+    continue;
+  }
+  entries.set(slug, entry);
+}
+if (problems.length) console.warn(`Skipped invalid entries:\n${problems.join('\n')}`);
+
+const wanted = (YAML.parse(readFileSync(join(ROOT, 'wanted.yml'), 'utf8')) || []).map((w) =>
+  typeof w === 'string' ? { term: w, slug: idify(w) } : { term: w.term, slug: w.slug || idify(w.term) },
+);
+const wantedBySlug = new Map(wanted.map((w) => [w.slug, w]));
+const displayName = (slug) => entries.get(slug)?.meta.title || wantedBySlug.get(slug)?.term || titleCase(slug);
+
+// ---------------------------------------------------------------------------
+// Git history: who added what, and when
+// ---------------------------------------------------------------------------
+
+function gitHistory() {
+  const perEntry = new Map(); // slug -> { added, author, contributors:Set }
+  const perDay = new Map(); // date -> count of commits touching entries/
+  const people = new Map(); // name -> { entries, demos, translations, images }
+  let out = '';
+  try {
+    out = execFileSync('git', ['log', '--reverse', '--format=@@%an\t%ad', '--date=short', '--name-status', '--diff-filter=A', '--', 'entries/'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return { perEntry, perDay, people };
+  }
+  let author = null;
+  let date = null;
+  for (const line of out.split('\n')) {
+    if (line.startsWith('@@')) {
+      [author, date] = line.slice(2).split('\t');
+      perDay.set(date, (perDay.get(date) || 0) + 1);
+      continue;
+    }
+    const m = /^A\tentries\/([^/]+)\/(.+)$/.exec(line);
+    if (!m || m[1].startsWith('_')) continue;
+    const [, slug, file] = m;
+    if (!perEntry.has(slug)) perEntry.set(slug, { added: date, author, contributors: new Set() });
+    const e = perEntry.get(slug);
+    e.contributors.add(author);
+    if (file === 'index.md') Object.assign(e, { added: date, author });
+    const p = people.get(author) || { entries: 0, demos: 0, translations: 0, images: 0 };
+    if (file === 'index.md') p.entries++;
+    else if (file === 'demo.js') p.demos++;
+    else if (/^index\.\w+\.md$/.test(file)) p.translations++;
+    else if (/\.(png|jpe?g|webp)$/.test(file)) p.images++;
+    people.set(author, p);
+  }
+  return { perEntry, perDay, people };
+}
+const history = gitHistory();
+
+// ---------------------------------------------------------------------------
+// Pull request statistics (only when a token is available, i.e. in the deploy job)
+// ---------------------------------------------------------------------------
+
+async function prStats() {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return null;
+  const count = async (q) => {
+    const res = await fetch(`https://api.github.com/search/issues?per_page=1&q=${encodeURIComponent(`repo:${REPO} is:pr ${q}`)}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (!res.ok) throw new Error(`search ${res.status}`);
+    return (await res.json()).total_count;
+  };
+  try {
+    const outcomes = {
+      opened: await count(''),
+      merged: await count('is:merged'),
+      rejected: await count('is:closed is:unmerged'),
+      open: await count('is:open'),
+      review: await count('is:open label:needs-review'),
+    };
+    const signatures = {};
+    for (const tool of ['Claude', 'Codex', 'Copilot', 'Cursor', 'Devin', 'Gemini', 'OpenClaw', 'Generated with']) {
+      signatures[tool] = await count(`"${tool}" in:body`);
+    }
+    return { outcomes, signatures };
+  } catch (e) {
+    console.warn(`PR stats unavailable: ${e.message}`);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Markdown
+// ---------------------------------------------------------------------------
+
+const redLinks = new Map(); // slug -> Set of entries linking to it
+
+function renderMarkdown(md, { slug } = {}) {
+  const marked = new Marked({ gfm: true, breaks: false });
+  marked.use({
+    renderer: {
+      html({ text }) {
+        return esc(text);
+      },
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens);
+        const level = Math.min(Math.max(depth, 2), 4);
+        return `<h${level} id="${esc(idify(inner.replace(/<[^>]+>/g, '')))}">${inner}</h${level}>\n`;
+      },
+      link({ href, title, tokens }) {
+        const text = this.parser.parseInline(tokens);
+        if (!isSafeHref(href)) return text;
+        const t = title ? ` title="${esc(title)}"` : '';
+        if (href.startsWith('entry:')) {
+          const target = href.slice(6);
+          if (entries.has(target)) return `<a href="${BASE}entries/${target}/"${t}>${text}</a>`;
+          if (slug) {
+            if (!redLinks.has(target)) redLinks.set(target, new Set());
+            redLinks.get(target).add(slug);
+          }
+          return `<a class="missing" href="${BASE}wanted/#${target}" title="This entry doesn't exist yet. Write it!">${text}</a>`;
+        }
+        if (href.startsWith('#')) return `<a href="${esc(href)}"${t}>${text}</a>`;
+        return `<a href="${esc(href)}"${t} rel="nofollow ugc noopener noreferrer">${text}</a>`;
+      },
+      image({ href, title, text }) {
+        if (!slug || !/^[a-z0-9-]+\.(png|jpe?g|webp)$/.test(href)) return esc(text);
+        const cap = title ? `<figcaption>${esc(title)}</figcaption>` : '';
+        return `<figure><img src="${BASE}entries/${slug}/${href}" alt="${esc(text)}" loading="lazy">${cap}</figure>`;
+      },
+    },
+  });
+  return marked.parse(md);
+}
+
+// ---------------------------------------------------------------------------
+// Demos
+// ---------------------------------------------------------------------------
+
+const DEMO_HOOK =
+  "addEventListener('error',function(e){console.error('demo error: '+(e.message||e))});" +
+  "addEventListener('unhandledrejection',function(e){console.error('demo rejection: '+e.reason)});" +
+  // Tell the parent page how tall the demo is, so the frame can fit it. The parent only
+  // accepts a number from its own iframes.
+  "addEventListener('load',function(){var r=function(){parent.postMessage({automaticaHeight:document.documentElement.scrollHeight},'*')};" +
+  "r();new ResizeObserver(r).observe(document.documentElement)});";
+const DEMO_CSS = readFileSync(join(SITE, 'demo.css'), 'utf8');
+
+function demoFrame(entry) {
+  const srcdoc =
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
+    `<style>${DEMO_CSS}</style></head><body><canvas id="demo" width="720" height="400"></canvas><div id="controls"></div>` +
+    `<script>${DEMO_HOOK}</script><script>${entry.demo}</script></body></html>`;
+  const title = entry.meta.demo?.title || `${entry.meta.title}: interactive demo`;
+  return {
+    hashes: [sha256(DEMO_HOOK), sha256(entry.demo)],
+    html:
+      `<figure class="demo">` +
+      `<iframe class="demo-frame" title="${esc(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc(srcdoc)}"></iframe>` +
+      `<figcaption><strong>${esc(title)}</strong>${entry.meta.demo?.description ? ` — ${esc(entry.meta.demo.description)}` : ''}</figcaption>` +
+      `</figure>`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+
+function csp(hashes = []) {
+  return [
+    "default-src 'none'",
+    `script-src 'self' ${hashes.join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'none'",
+    "frame-src 'self'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "media-src 'none'",
+    "worker-src 'none'",
+    "manifest-src 'none'",
+  ].join('; ');
+}
+
+function page({ title, description, body, hashes = [], lang = 'en', active = '' }) {
+  const nav = [
+    ['', 'Index'],
+    ['wanted/', 'Wanted'],
+    ['stats/', 'Stats'],
+    ['about/', 'About'],
+  ]
+    .map(([href, label]) => `<a href="${BASE}${href}"${active === label ? ' aria-current="page"' : ''}>${label}</a>`)
+    .join('');
+  return `<!doctype html>
+<html lang="${esc(lang)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${esc(csp(hashes))}">
+<meta name="referrer" content="no-referrer">
+<title>${esc(title ? `${title} — ${NAME}` : NAME)}</title>
+<meta name="description" content="${esc(description || 'An encyclopedia of artificial intelligence, written entirely through pull requests and merged by a machine.')}">
+<link rel="stylesheet" href="${BASE}assets/style.css">
+<link rel="icon" href="${BASE}assets/favicon.svg" type="image/svg+xml">
+<script src="${BASE}assets/site.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <a class="brand" href="${BASE}"><span class="glyph" aria-hidden="true">⁂</span> ${NAME}</a>
+  <nav>${nav}<a href="${REPO_URL}">GitHub</a></nav>
+</header>
+<p class="banner" role="note"><strong>Unreviewed.</strong> Every entry here was written by a stranger (often a machine) and merged automatically by a robot. Enjoy it; don't cite it. <a href="${BASE}about/">How this works</a></p>
+<main>
+${body}
+</main>
+<footer class="colophon">
+  <p>${NAME} · content <a href="${REPO_URL}/blob/main/LICENSE-CONTENT.md">CC BY-SA 4.0</a> · code <a href="${REPO_URL}/blob/main/LICENSE">MIT</a> · <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">Every page is a pull request away</a></p>
+</footer>
+</body>
+</html>
+`;
+}
+
+// ---------------------------------------------------------------------------
+// Pages
+// ---------------------------------------------------------------------------
+
+function entryPage(entry, lang = null) {
+  const { slug, meta } = entry;
+  const md = lang ? entry.translations[lang] : entry.body;
+  const hist = history.perEntry.get(slug);
+  const demo = entry.demo ? demoFrame(entry) : null;
+
+  const langLinks = Object.keys(entry.translations).length
+    ? `<p class="langs">${[
+        lang ? `<a href="${BASE}entries/${slug}/" hreflang="en">English</a>` : '<strong>English</strong>',
+        ...Object.keys(entry.translations)
+          .sort()
+          .map((l) => (l === lang ? `<strong>${esc(LANGS[l])}</strong>` : `<a href="${BASE}entries/${slug}/${l}/" hreflang="${l}">${esc(LANGS[l])}</a>`)),
+      ].join(' · ')}</p>`
+    : '';
+
+  const noDemo = `<aside class="demo demo-missing"><p><strong>No interactive demo yet.</strong> This entry is waiting for one: add <code>entries/${slug}/demo.js</code> in a pull request. <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#demos">How demos work</a></p></aside>`;
+
+  const sources = meta.sources?.length
+    ? `<section class="sources"><h2>Sources</h2><ol>${meta.sources
+        .map((s) => `<li><a href="${esc(s.url)}" rel="nofollow ugc noopener noreferrer">${esc(s.title)}</a></li>`)
+        .join('')}</ol><p class="hint">Sources were supplied by the author and have not been checked.</p></section>`
+    : '';
+
+  const related = meta.related?.length
+    ? `<section class="related"><h2>See also</h2><ul>${meta.related
+        .map((r) =>
+          entries.has(r)
+            ? `<li><a href="${BASE}entries/${r}/">${esc(displayName(r))}</a></li>`
+            : `<li><a class="missing" href="${BASE}wanted/#${r}">${esc(displayName(r))}</a></li>`,
+        )
+        .join('')}</ul></section>`
+    : '';
+
+  const tags = meta.tags?.length ? `<p class="tags">${meta.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '';
+
+  const prov = hist
+    ? `Added by <strong>${esc(hist.author)}</strong> on ${esc(hist.added)}${hist.contributors.size > 1 ? ` · ${hist.contributors.size} contributors` : ''} · `
+    : '';
+
+  const body = `
+<article class="entry">
+  <p class="kicker"><a href="${BASE}">Index</a> › ${esc(meta.title[0].toUpperCase())}</p>
+  <h1>${esc(meta.title)}</h1>
+  <p class="lede">${esc(meta.summary)}</p>
+  ${langLinks}
+  ${demo ? demo.html : noDemo}
+  <div class="prose">${renderMarkdown(md, { slug })}</div>
+  ${sources}
+  ${related}
+  ${tags}
+  <p class="provenance">${prov}<a href="${REPO_URL}/commits/main/entries/${slug}">History</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
+</article>`;
+
+  return page({ title: meta.title, description: meta.summary, body, hashes: demo ? demo.hashes : [], lang: lang || 'en' });
+}
+
+function indexPage() {
+  const list = [...entries.values()].sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'en', { sensitivity: 'base' }));
+  const groups = new Map();
+  for (const e of list) {
+    const letter = /[a-z]/i.test(e.meta.title[0]) ? e.meta.title[0].toUpperCase() : '#';
+    if (!groups.has(letter)) groups.set(letter, []);
+    groups.get(letter).push(e);
+  }
+  const demos = list.filter((e) => e.demo).length;
+  const translations = list.reduce((n, e) => n + Object.keys(e.translations).length, 0);
+  const body = `
+<section class="hero">
+  <h1>${NAME}</h1>
+  <p class="lede">An encyclopedia of artificial intelligence, with interactive demos, written entirely through pull requests and merged by a machine.</p>
+  <dl class="counters">
+    <div><dt>Entries</dt><dd>${list.length}</dd></div>
+    <div><dt>Demos</dt><dd>${demos}</dd></div>
+    <div><dt>Translations</dt><dd>${translations}</dd></div>
+    <div><dt>Contributors</dt><dd>${history.people.size}</dd></div>
+  </dl>
+  <p><a class="button" href="${REPO_URL}/blob/main/CONTRIBUTING.md">Write an entry</a> <a class="button ghost" href="${BASE}wanted/">See what's wanted</a></p>
+</section>
+<label class="search"><span>Filter entries</span><input type="search" id="filter" placeholder="Filter ${list.length} entries…" autocomplete="off"></label>
+<nav class="letters">${[...groups.keys()].map((l) => `<a href="#letter-${l}">${l}</a>`).join('')}</nav>
+${[...groups.entries()]
+  .map(
+    ([letter, es]) => `
+<section class="letter" id="letter-${letter}">
+  <h2>${letter}</h2>
+  <ul class="entries">${es
+    .map(
+      (e) =>
+        `<li data-filter="${esc(`${e.meta.title} ${e.meta.summary} ${(e.meta.tags || []).join(' ')}`.toLowerCase())}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<p>${esc(e.meta.summary)}</p></li>`,
+    )
+    .join('')}</ul>
+</section>`,
+  )
+  .join('')}`;
+  return page({ body, active: 'Index' });
+}
+
+function wantedPage() {
+  const open = wanted.filter((w) => !entries.has(w.slug));
+  const requested = [...redLinks.entries()].filter(([s]) => !entries.has(s) && !wantedBySlug.has(s)).sort(([a], [b]) => a.localeCompare(b));
+  const issueSearch = (q) => `${REPO_URL}/issues?q=${encodeURIComponent(`is:issue is:open ${q}`)}`;
+  const needsDemo = [...entries.values()].filter((e) => !e.demo);
+  const body = `
+<h1>Wanted</h1>
+<p class="lede">Entries, demos and translations the encyclopedia is waiting for. Pick one, open a pull request, and a robot will merge it if the checks pass.</p>
+<p><a class="button" href="${issueSearch('label:"good first issue"')}">Browse open issues</a> <a class="button ghost" href="${REPO_URL}/blob/main/CONTRIBUTING.md">How to contribute</a></p>
+<h2>Entries to write <small>(${open.length})</small></h2>
+<ul class="wanted">${open.map((w) => `<li id="${esc(w.slug)}"><strong>${esc(w.term)}</strong> <code>entries/${esc(w.slug)}/</code></li>`).join('')}</ul>
+${
+  requested.length
+    ? `<h2>Linked from other entries <small>(${requested.length})</small></h2>
+<ul class="wanted">${requested
+        .map(
+          ([s, from]) =>
+            `<li id="${esc(s)}"><strong>${esc(titleCase(s))}</strong> <code>entries/${esc(s)}/</code> <span class="hint">linked from ${[...from]
+              .map((f) => `<a href="${BASE}entries/${f}/">${esc(displayName(f))}</a>`)
+              .join(', ')}</span></li>`,
+        )
+        .join('')}</ul>`
+    : ''
+}
+<h2>Entries without a demo <small>(${needsDemo.length})</small></h2>
+<ul class="wanted">${needsDemo.map((e) => `<li><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a> <code>entries/${e.slug}/demo.js</code></li>`).join('')}</ul>`;
+  return page({ title: 'Wanted', body, active: 'Wanted' });
+}
+
+function statsPage(stats) {
+  const days = [];
+  const today = new Date();
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    days.push([key, history.perDay.get(key) || 0]);
+  }
+  const max = Math.max(1, ...days.map(([, n]) => n));
+  const bars = days
+    .map(([d, n]) => `<div class="bar" style="--h:${((n / max) * 100).toFixed(1)}%" title="${d}: ${n}"><span>${n || ''}</span></div>`)
+    .join('');
+  const leaders = [...history.people.entries()]
+    .map(([name, p]) => ({ name, ...p, total: p.entries * 3 + p.demos * 3 + p.translations + p.images }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 50);
+  const outcomes = stats
+    ? `<h2>Pull requests</h2>
+<dl class="counters">
+  <div><dt>Opened</dt><dd>${stats.outcomes.opened}</dd></div>
+  <div><dt>Merged by the robot</dt><dd>${stats.outcomes.merged}</dd></div>
+  <div><dt>Closed unmerged</dt><dd>${stats.outcomes.rejected}</dd></div>
+  <div><dt>Open</dt><dd>${stats.outcomes.open}</dd></div>
+  <div><dt>Waiting for a human</dt><dd>${stats.outcomes.review}</dd></div>
+</dl>
+<h2>Tools named in PR descriptions</h2>
+<p class="hint">How many pull requests mention each name in their description. A crude signal: many agents sign their work, many don't, and some PRs mention a tool without being written by it.</p>
+<table class="board"><thead><tr><th>Mentioned</th><th>PRs</th></tr></thead><tbody>${Object.entries(stats.signatures)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`)
+        .join('')}</tbody></table>`
+    : '<p class="hint">Pull request statistics appear here once the site is built by the deploy workflow.</p>';
+
+  const body = `
+<h1>Stats</h1>
+<p class="lede">What arrives when an encyclopedia merges anything that passes its checks. Updated on every deploy.</p>
+${outcomes}
+<h2>Additions per day <small>(last 30 days)</small></h2>
+<div class="chart" role="img" aria-label="Commits adding files to entries per day over the last 30 days">${bars}</div>
+<h2>Leaderboard</h2>
+<p class="hint">By git author name. Entries and demos count 3 points, translations and images 1.</p>
+<table class="board"><thead><tr><th>#</th><th>Contributor</th><th>Entries</th><th>Demos</th><th>Translations</th><th>Images</th><th>Points</th></tr></thead><tbody>${leaders
+    .map(
+      (p, i) =>
+        `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.entries}</td><td>${p.demos}</td><td>${p.translations}</td><td>${p.images}</td><td>${p.total}</td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+  return page({ title: 'Stats', body, active: 'Stats' });
+}
+
+function aboutPage() {
+  const md = readFileSync(join(SITE, 'about.md'), 'utf8')
+    .replaceAll('{{REPO_URL}}', REPO_URL)
+    .replaceAll('{{BASE}}', BASE);
+  return page({ title: 'About', body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About' });
+}
+
+// ---------------------------------------------------------------------------
+// Write everything
+// ---------------------------------------------------------------------------
+
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(DIST, { recursive: true });
+
+// Entry pages first, so red links are known before the wanted page.
+for (const entry of entries.values()) {
+  write(`entries/${entry.slug}/index.html`, entryPage(entry));
+  for (const lang of Object.keys(entry.translations)) write(`entries/${entry.slug}/${lang}/index.html`, entryPage(entry, lang));
+  for (const img of entry.images) cpSync(join(ROOT, 'entries', entry.slug, img), join(DIST, 'entries', entry.slug, img));
+}
+write('index.html', indexPage());
+write('wanted/index.html', wantedPage());
+write('stats/index.html', statsPage(await prStats()));
+write('about/index.html', aboutPage());
+write('404.html', page({ title: 'Not found', body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
+write('.nojekyll', '');
+for (const f of ['style.css', 'site.js', 'favicon.svg']) cpSync(join(SITE, f), join(DIST, 'assets', f));
+
+console.log(`Built ${entries.size} entries into dist/ (base path ${BASE}).`);

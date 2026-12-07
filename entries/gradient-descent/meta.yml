@@ -1,0 +1,10 @@
+title: Gradient Descent
+summary: The workhorse of machine learning. Repeatedly nudge a model's parameters a small step downhill on its error surface until the error stops shrinking.
+tags: [optimization, training, foundations]
+related: [backpropagation, loss-function, learning-rate, stochastic-gradient-descent, adam-optimizer]
+sources:
+  - title: "Ruder (2016), An overview of gradient descent optimization algorithms"
+    url: https://arxiv.org/abs/1609.04747
+demo:
+  title: Roll a ball down a loss surface
+  description: Click anywhere on the contour map to drop a starting point. Change the learning rate and turn momentum on to see why both matter.

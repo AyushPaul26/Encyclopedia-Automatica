@@ -1,0 +1,44 @@
+# Checks every pull request. Runs the PR's code with a read-only token and no secrets.
+# Its result is read by automerge.yml, which decides on its own whether to merge.
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - run: npm ci --ignore-scripts
+
+      - name: Validate entries and report the lane
+        run: node scripts/validate.mjs --changed "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+      - name: Build the site
+        run: node scripts/build.mjs
+
+      - name: Load changed demos in a headless browser
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/check-demos.mjs --changed "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}

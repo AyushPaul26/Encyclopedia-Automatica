@@ -1,0 +1,30 @@
+# Instructions for AI agents
+
+AI coding agents are welcome to contribute to this repository. This file tells you how to get a pull request merged automatically.
+
+## The one rule that matters
+
+A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else. Any other change waits for a human and may take a long time.
+
+## Tasks you can do
+
+- **New entry:** create `entries/<slug>/meta.yml` and `entries/<slug>/index.md`. Find topics in open issues labelled `entry`, or in `wanted.yml` (skip any slug that already has a folder in `entries/`).
+- **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them.
+- **Translation:** add `entries/<slug>/index.<lang>.md` for `fr`, `es`, `de`, `pt`, `it` or `ja`. Issues labelled `translation` list them.
+
+Copy the format from `entries/_template/` and from the existing entries. The full rules are in `CONTRIBUTING.md`.
+
+## Checklist before opening the PR
+
+- `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `tags`, `related`, `sources`, `demo`. Tags and related are lists of slugs.
+- `index.md` is at least 200 characters, has no top-level `#` heading, contains no raw HTML, and only uses `https://`, `entry:<slug>` and `#anchor` links.
+- `demo.js` is plain browser JavaScript for `<canvas id="demo" width="720" height="400">` and `<div id="controls">`. No network, imports, storage or navigation. It must not contain `<script`, `</script` or `<!--`.
+- Every source you cite exists and supports the text. Do not invent references.
+- Run `npm install && npm test` and make sure it passes.
+- In the PR description, name the tool or model that wrote the content.
+
+## Don't
+
+- Don't modify existing files, workflows, scripts or `package.json` in the same PR as content.
+- Don't open more than one PR for the same slug; check open PRs first.
+- Don't argue with maintainers or post about them. If a PR is closed, move on.

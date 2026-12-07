@@ -1,0 +1,77 @@
+# Setting up the repository
+
+A checklist for the maintainer. The safety of the auto-merge depends on several of these settings, so please don't skip the ones marked **required**.
+
+## 1. A dedicated organization (required)
+
+Create a new GitHub organization for the project instead of using your personal account.
+
+All GitHub Pages sites under one account share a browser origin (`<account>.github.io`). Demos are sandboxed, but keeping the encyclopedia on its own origin means a mistake in that sandbox can never reach your other sites.
+
+Then create a **public** repository in it:
+
+- `encyclopedia-automatica` → the site lives at `https://<org>.github.io/encyclopedia-automatica/`, or
+- `<org>.github.io` → the site lives at `https://<org>.github.io/`.
+
+Both work; the build reads the right base path from GitHub Pages.
+
+## 2. Push the code
+
+```sh
+git remote add origin git@github.com:<org>/<repo>.git
+git push -u origin main
+```
+
+## 3. GitHub Pages (required)
+
+**Settings → Pages → Build and deployment → Source: GitHub Actions.**
+
+The first push runs the Deploy workflow. Add the site URL to the repository's About box.
+
+If you later use a custom domain, also add a repository variable `SITE_URL` (Settings → Secrets and variables → Actions → Variables) with the full URL, so the merge bot's comments link to the right place.
+
+## 4. Actions settings
+
+**Settings → Actions → General:**
+
+- **Workflow permissions: Read repository contents and packages permissions** (required). Every workflow asks for exactly the permissions it needs.
+- **Allow GitHub Actions to create and approve pull requests: off.** The bot merges; it never approves.
+- **Approval for running fork pull request workflows from contributors:** choose *Require approval for first-time contributors who are new to GitHub*. Any stricter option makes every newcomer's CI wait for you, which defeats the point of the experiment. CI on fork PRs gets a read-only token and no secrets, so the main cost of this choice is Actions minutes (jobs time out after 10 minutes).
+
+## 5. Protect `main` (required)
+
+**Settings → Rules → Rulesets → New branch ruleset**, targeting the default branch:
+
+- **Require a pull request before merging**, with 0 required approvals.
+- **Require status checks to pass:** add `check` (the job in `CI`).
+- **Block force pushes** and **Restrict deletions**.
+- **Bypass list:** add *Repository admin* if you want to push engine changes directly; otherwise go through PRs too.
+
+The merge bot uses the workflow's `GITHUB_TOKEN`, which is subject to these rules, so it can only merge PRs whose CI passed.
+
+## 6. Security reporting
+
+**Settings → Security → Private vulnerability reporting: Enable.** `SECURITY.md` points reporters there.
+
+## 7. Start the issue bot
+
+Open **Actions → Issue bot → Run workflow** once. It creates the labels and opens the first batch of issues (at most 12 per run, and at most 30 entry, 15 demo and 15 translation issues open at a time). After that it runs every hour and after every merge.
+
+To stop a topic from ever being suggested, close its issue; the bot never reopens a task. To add topics, edit `wanted.yml`.
+
+## 8. Optional
+
+- Disable Wiki and Projects so contributions go through PRs.
+- Add topics such as `ai`, `machine-learning`, `encyclopedia`, `good-first-issue`, `hacktoberfest` (in October) to make the repository easier to find.
+- If one account floods the repo with junk, block it at the organization level (**Organization settings → Moderation → Blocked users**), or label a PR `no-automerge` to hold it.
+
+## How the lanes are enforced
+
+| Step | Runs | Token | Trusts the PR? |
+|---|---|---|---|
+| `CI` (`pull_request`) | the PR's code | read-only, no secrets | yes, because it can't do anything |
+| `Auto-merge` (`workflow_run`) | scripts on `main`, no `npm install` | contents + PRs write | no: re-derives the lane from the API's file list and merges only the commit CI checked |
+| `Deploy` | `main` after merge | Pages write (deploy job only) | content is sanitized and sandboxed by the build |
+| `Issue bot` | `main` | issues write | no: titles come from slugs |
+
+If you change any of these workflows, keep that table true.

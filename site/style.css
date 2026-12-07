@@ -1,0 +1,113 @@
+:root {
+  --paper: #f7f3ea;
+  --ink: #1d1b17;
+  --muted: #6b655a;
+  --rule: #d9d1bf;
+  --accent: #b4441f;
+  --accent-ink: #fff;
+  --missing: #c0392b;
+  --card: #fffdf8;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #17150f;
+    --ink: #ece6d8;
+    --muted: #a39b8a;
+    --rule: #3a352a;
+    --accent: #f08a5d;
+    --accent-ink: #17150f;
+    --missing: #ff7b6b;
+    --card: #1f1c15;
+  }
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0; font: 18px/1.6 var(--serif); }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+a.missing { color: var(--missing); text-decoration-style: dotted; }
+code, pre { font-family: var(--mono); font-size: 0.85em; }
+pre { background: var(--card); border: 1px solid var(--rule); padding: 0.8rem 1rem; overflow-x: auto; border-radius: 4px; }
+img { max-width: 100%; height: auto; }
+
+.masthead {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem;
+  padding: 1rem clamp(1rem, 4vw, 3rem); border-bottom: 3px double var(--rule);
+  font-family: var(--sans); font-size: 0.95rem;
+}
+.brand { color: var(--ink); text-decoration: none; font: 600 1.25rem/1 var(--serif); letter-spacing: 0.02em; font-variant: small-caps; }
+.brand .glyph { color: var(--accent); }
+.masthead nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+.masthead nav a { color: var(--muted); text-decoration: none; }
+.masthead nav a:hover, .masthead nav a[aria-current] { color: var(--ink); text-decoration: underline; }
+
+.banner {
+  margin: 0; padding: 0.45rem clamp(1rem, 4vw, 3rem);
+  font: 0.85rem/1.4 var(--sans); color: var(--muted); background: var(--card); border-bottom: 1px solid var(--rule);
+}
+
+main { max-width: 46rem; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 4rem; }
+h1, h2, h3, h4 { line-height: 1.2; font-weight: 600; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin: 0.2rem 0 0.6rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.4rem; margin-top: 2.2rem; border-bottom: 1px solid var(--rule); padding-bottom: 0.25rem; }
+h2 small { color: var(--muted); font-weight: 400; font-size: 0.8em; }
+.lede { font-size: 1.2rem; color: var(--muted); margin-top: 0; }
+.kicker { font: 0.8rem var(--sans); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0; }
+.kicker a { color: inherit; text-decoration: none; }
+.hint { font: 0.85rem/1.5 var(--sans); color: var(--muted); }
+.langs { font: 0.9rem var(--sans); color: var(--muted); }
+
+.hero { text-align: center; padding: 1rem 0 0.5rem; }
+.hero h1 { font-variant: small-caps; font-size: clamp(2.2rem, 7vw, 3.6rem); }
+.counters { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 1.5rem 0; padding: 0; }
+.counters div { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 0.6rem 1.1rem; min-width: 7rem; text-align: center; }
+.counters dt { font: 0.75rem var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.counters dd { margin: 0; font-size: 1.8rem; font-weight: 600; }
+.button {
+  display: inline-block; margin: 0.2rem; padding: 0.55rem 1.1rem; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); text-decoration: none; font: 600 0.95rem var(--sans);
+}
+.button.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+
+.search { display: block; margin: 2rem 0 0.5rem; }
+.search span { position: absolute; left: -9999px; }
+.search input {
+  width: 100%; padding: 0.7rem 1rem; font: 1rem var(--sans); color: var(--ink);
+  background: var(--card); border: 1px solid var(--rule); border-radius: 6px;
+}
+.letters { display: flex; flex-wrap: wrap; gap: 0.4rem; font: 0.9rem var(--sans); margin-bottom: 1rem; }
+.letters a { text-decoration: none; padding: 0.1rem 0.35rem; }
+.entries { list-style: none; padding: 0; margin: 0; }
+.entries li { padding: 0.6rem 0; border-bottom: 1px dotted var(--rule); }
+.entries li a { font-weight: 600; font-size: 1.1rem; }
+.entries li p { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.95rem; }
+.entries li[hidden], .letter[hidden] { display: none; }
+.badge { font: 600 0.7rem var(--sans); color: var(--accent); border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3rem; vertical-align: 0.15em; }
+
+.demo { margin: 1.5rem 0; }
+.demo-frame { display: block; width: 100%; aspect-ratio: 720 / 470; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+.demo figcaption { font: 0.85rem/1.5 var(--sans); color: var(--muted); margin-top: 0.4rem; }
+.demo-missing { border: 1.5px dashed var(--rule); border-radius: 6px; padding: 0.2rem 1rem; font: 0.9rem/1.5 var(--sans); color: var(--muted); }
+.prose figure { margin: 1.5rem 0; }
+.prose figcaption { font: 0.85rem var(--sans); color: var(--muted); }
+.prose blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
+.prose table, .board { border-collapse: collapse; width: 100%; font: 0.9rem var(--sans); }
+.prose th, .prose td, .board th, .board td { border-bottom: 1px solid var(--rule); padding: 0.35rem 0.5rem; text-align: left; }
+.tags { margin-top: 2rem; }
+.tag { font: 0.8rem var(--sans); background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.provenance { font: 0.85rem var(--sans); color: var(--muted); border-top: 1px solid var(--rule); padding-top: 0.75rem; margin-top: 2rem; }
+
+.wanted { columns: 2 16rem; padding-left: 1.1rem; font-size: 0.95rem; }
+.wanted li { break-inside: avoid; margin-bottom: 0.35rem; }
+.wanted code { font-size: 0.75em; color: var(--muted); }
+.wanted li:target { background: var(--card); outline: 2px solid var(--accent); }
+
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 160px; border-bottom: 1px solid var(--rule); }
+.chart .bar { flex: 1; height: var(--h); min-height: 2px; background: var(--accent); position: relative; border-radius: 2px 2px 0 0; }
+.chart .bar span { position: absolute; top: -1.2rem; left: 0; right: 0; text-align: center; font: 0.65rem var(--sans); color: var(--muted); }
+
+.colophon { border-top: 3px double var(--rule); text-align: center; font: 0.85rem var(--sans); color: var(--muted); padding: 1.5rem 1rem 3rem; }

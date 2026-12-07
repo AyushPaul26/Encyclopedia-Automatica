@@ -1,0 +1,9 @@
+title: Attention Mechanism
+summary: A way for a neural network to decide, for each word it processes, which other words to look at, and how much. Attention is the core operation of the transformer.
+tags: [transformers, deep-learning, nlp]
+related: [transformer, self-attention, embedding, recurrent-neural-network, large-language-model]
+sources:
+  - title: "Bahdanau, Cho & Bengio (2014), Neural Machine Translation by Jointly Learning to Align and Translate"
+    url: https://arxiv.org/abs/1409.0473
+  - title: "Vaswani et al. (2017), Attention Is All You Need"
+    url: https://arxiv.org/abs/1706.03762
