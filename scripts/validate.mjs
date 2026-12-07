@@ -1,6 +1,6 @@
 // Validate entries.
 //
-//   node scripts/validate.mjs --all             validate every entry
+//   node scripts/validate.mjs --all             validate every entry and look for copied content
 //   node scripts/validate.mjs --changed <base>  validate all entries, and report the lane
 //                                               of the changes since <base> (CI uses this)
 //
@@ -11,11 +11,13 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { classifyPR } from './lib/rules.mjs';
 import { listSlugs, loadEntry } from './lib/entries.mjs';
+import { describeDuplicate, findDuplicates } from './lib/duplicates.mjs';
 
 const args = process.argv.slice(2);
 const summary = [];
 let failed = false;
 
+let changedFiles = null; // "slug/file" paths this PR adds or changes, in --changed mode
 const statusMap = { A: 'added', M: 'modified', D: 'removed', R: 'renamed', C: 'copied', T: 'changed' };
 
 if (args[0] === '--changed') {
@@ -30,6 +32,9 @@ if (args[0] === '--changed') {
       const [s, filename] = line.split('\t');
       return { filename, status: statusMap[s[0]] || 'changed' };
     });
+  changedFiles = new Set(
+    files.filter((f) => f.status !== 'removed' && f.filename.startsWith('entries/')).map((f) => f.filename.slice('entries/'.length)),
+  );
   const lane = classifyPR(files);
   if (lane.lane === 'content') {
     summary.push(`### Lane: content ✅\n\nThis PR adds to \`entries/${lane.slug}/\`. If the checks pass, it will be merged automatically.`);
@@ -42,10 +47,16 @@ if (args[0] === '--changed') {
 
 const slugs = listSlugs();
 const allErrors = [];
+const loaded = [];
 for (const slug of slugs) {
-  const { errors } = loadEntry(slug);
+  const { entry, errors } = loadEntry(slug);
   allErrors.push(...errors);
+  if (entry) loaded.push(entry);
 }
+// Copies of other entries' demos or articles, and "translations" that aren't translated.
+// On a PR, only the files it adds or changes are checked, so an old duplicate on main
+// can't block unrelated PRs (`--all` still reports it).
+for (const d of findDuplicates(loaded, changedFiles)) allErrors.push(describeDuplicate(d));
 
 if (allErrors.length) {
   failed = true;

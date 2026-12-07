@@ -124,3 +124,42 @@ test('every kind has a template whose meta.yml is valid and uses that kind', () 
     assert.deepEqual(validateMarkdown(readFileSync(new URL(`${k}/index.md`, dir), 'utf8'), { fileName: `${k}/index.md` }), [], k);
   }
 });
+
+import { describeDuplicate, findDuplicates } from '../scripts/lib/duplicates.mjs';
+
+test('copied demos, articles and untranslated translations are caught', () => {
+  const demo = readFileSync(new URL('../entries/gradient-descent/demo.js', import.meta.url), 'utf8');
+  const body = readFileSync(new URL('../entries/softmax/index.md', import.meta.url), 'utf8');
+  const other = readFileSync(new URL('../entries/k-means/index.md', import.meta.url), 'utf8');
+  const otherDemo = readFileSync(new URL('../entries/perceptron/demo.js', import.meta.url), 'utf8');
+  const base = [
+    { slug: 'gradient-descent', demo, body: other.replace(/k/g, 'q'), translations: {} },
+    { slug: 'softmax', body, translations: {} },
+    { slug: 'perceptron', demo: otherDemo, body: 'An unrelated text about perceptrons and lines. '.repeat(20), translations: {} },
+  ];
+  assert.deepEqual(findDuplicates(base), [], 'distinct entries are not duplicates');
+
+  // An exact copy, and a disguised one (renamed variables, comments removed).
+  const disguised = demo.replace(/\bstate\b/g, 'st').replace(/\bloss\b/g, 'cost').replace(/\/\/.*$/gm, '');
+  for (const copy of [demo, disguised]) {
+    const found = findDuplicates([...base, { slug: 'qubit', demo: copy, body: 'Qubits. '.repeat(40), translations: {} }], new Set(['qubit/demo.js']));
+    assert.equal(found.length, 1);
+    assert.equal(found[0].file, 'qubit/demo.js');
+    assert.equal(found[0].of, 'gradient-descent/demo.js');
+    assert.match(describeDuplicate(found[0]), /qubit\/demo\.js is \d+% the same as entries\/gradient-descent\/demo\.js/);
+  }
+
+  // A reshuffled article.
+  const shuffled = body.split('\n\n').reverse().join('\n\n').replace(/scores/g, 'values');
+  const art = findDuplicates([...base, { slug: 'logits', body: shuffled, translations: {} }], new Set(['logits/index.md']));
+  assert.deepEqual(art.map((d) => [d.kind, d.of]), [['article', 'softmax/index.md']]);
+
+  // A "translation" that is the English text.
+  const tr = findDuplicates([{ slug: 'softmax', body, translations: { fr: body } }], new Set(['softmax/index.fr.md']));
+  assert.deepEqual(tr.map((d) => d.kind), ['translation']);
+
+  // In changed mode, an old duplicate elsewhere doesn't block an unrelated PR.
+  const old = [...base, { slug: 'qubit', demo, body: 'Qubits. '.repeat(40), translations: {} }];
+  assert.deepEqual(findDuplicates(old, new Set(['softmax/index.fr.md'])), []);
+  assert.equal(findDuplicates(old).length, 1, '--all still reports it');
+});
