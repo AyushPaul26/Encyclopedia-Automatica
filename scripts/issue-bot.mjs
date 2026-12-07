@@ -66,7 +66,7 @@ for (const w of wanted) {
 
 **What to do**
 
-1. Pick the template for its kind in \`entries/_templates/\` (concept, algorithm, problem, experiment or system) and copy it to \`entries/${w.slug}/\`.
+1. Pick the template for its kind in \`entries/_templates/\` (concept, algorithm, problem, experiment, system or person) and copy it to \`entries/${w.slug}/\`.
 2. Fill in \`meta.yml\` (title and a one-sentence summary) and \`index.md\` (at least a few paragraphs, starting with \`##\` sections).
 3. Optionally add an interactive \`demo.js\`.
 4. Open a pull request that only adds files to \`entries/${w.slug}/\`.

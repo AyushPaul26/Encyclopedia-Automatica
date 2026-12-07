@@ -84,6 +84,7 @@ Every entry can say what kind of thing it describes. The kind decides which temp
 | `problem` | a theorem, conjecture or open problem | field, also_known_as, posed_by, year, status, solved_by, solved_year, depends_on, evidence, status_note |
 | `experiment` | an experiment and what it showed | field, first_performed_by, year, demonstrates, performed_with, notable_versions |
 | `system` | a rule-based system, machine or model you can run | field, created_by, year, rules, behaviour, open_questions |
+| `person` | someone whose ideas or work the entry explains | known_for, field, born, died, nationality, education, notable_work, awards |
 
 ```yaml
 kind: problem
@@ -92,6 +93,8 @@ infobox:
   year: 1937
   status: open        # open, proved, disproved, partly solved or independent
 ```
+
+**Entries about people** explain their ideas and work; their life matters as far as it shaped the work. For **living people**, write only about their public work, using reliable published sources, and leave out anything private: contact details, addresses, family, health, and rumours. Entries that break this are removed.
 
 Every field is optional, but each one you fill in is a claim like any other: it must be stated in the entry and backed by its sources. Values are plain text (no links or markup); years can be numbers or short text such as `around 1801`. The list of kinds is up for discussion in an RFC issue.
 

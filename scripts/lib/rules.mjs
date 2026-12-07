@@ -215,7 +215,23 @@ export const KINDS = {
       open_questions: 'Open questions',
     },
   },
+  person: {
+    label: 'Person',
+    description: 'Someone whose ideas or work an entry explains: Richard Feynman, Ada Lovelace, Alan Turing.',
+    fields: {
+      known_for: 'Known for',
+      field: 'Field',
+      born: 'Born',
+      died: 'Died',
+      nationality: 'Nationality',
+      education: 'Education',
+      notable_work: 'Notable work',
+      awards: 'Awards',
+    },
+  },
 };
+// Infobox fields that may be a bare year (1937) as well as text.
+const DATE_FIELD = /(^|_)(year|born|died)$/;
 export const PROBLEM_STATUS = ['open', 'proved', 'disproved', 'partly solved', 'independent'];
 
 export function validateMeta(meta) {
@@ -255,8 +271,8 @@ export function validateMeta(meta) {
       for (const [k, v] of Object.entries(box)) {
         if (!Object.hasOwn(kind.fields, k)) {
           errors.push(`meta.yml: \`infobox.${k}\` isn't a field of the ${meta.kind} kind (fields: ${Object.keys(kind.fields).join(', ')}).`);
-        } else if (/year$/.test(k) ? !(Number.isInteger(v) && v > -10000 && v <= 2100) && !str(v, 1, 40) : !str(v, 1, 160)) {
-          errors.push(`meta.yml: \`infobox.${k}\` must be ${/year$/.test(k) ? 'a year or a short text' : 'text of 1–160 characters'}.`);
+        } else if (Number.isInteger(v) ? !(DATE_FIELD.test(k) && v > -10000 && v <= 2100) : !str(v, 1, 160)) {
+          errors.push(`meta.yml: \`infobox.${k}\` must be ${DATE_FIELD.test(k) ? 'a year or text of 1–160 characters' : 'text of 1–160 characters'}.`);
         } else if (typeof v === 'string' && /[<>`\[\]]/.test(v)) {
           errors.push(`meta.yml: \`infobox.${k}\` must be plain text (no links, code or HTML).`);
         } else if (meta.kind === 'problem' && k === 'status' && !PROBLEM_STATUS.includes(v)) {

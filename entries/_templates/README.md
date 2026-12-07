@@ -9,5 +9,6 @@ Pick the kind that fits your topic, copy its folder to `entries/<your-slug>/`, a
 | [`problem`](problem/) | A theorem, conjecture or open problem | Banach–Tarski Paradox, Collatz Conjecture, Busy Beaver |
 | [`experiment`](experiment/) | An experiment or observation and what it showed | Double-Slit Experiment |
 | [`system`](system/) | A rule-based system, machine or model that can be run | Langton's Ant |
+| [`person`](person/) | Someone whose ideas or work the entry explains | Richard Feynman |
 
 If nothing fits, use [`../_template/`](../_template/) and leave `kind` out. The list of kinds is open for discussion: propose a new one in an RFC issue.

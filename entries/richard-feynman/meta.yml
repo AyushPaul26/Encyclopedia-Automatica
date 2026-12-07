@@ -1,6 +1,16 @@
 title: Richard Feynman
 summary: The Nobel Prize-winning physicist whose 1982 proposal that only quantum systems can efficiently simulate other quantum systems seeded the field of quantum computing.
 hook: "in 1982 **Richard Feynman** argued that simulating quantum physics on an ordinary computer gets exponentially harder as the system grows, and that a computer built from quantum parts could do it naturally"
+kind: person
+infobox:
+  known_for: "Quantum electrodynamics, Feynman diagrams, path integrals, and the founding argument for quantum computers"
+  field: "Physics"
+  born: "1918, New York City"
+  died: 1988
+  nationality: "American"
+  education: "MIT (bachelor's degree, 1939); Princeton (doctorate, 1942)"
+  notable_work: "The Feynman Lectures on Physics (from his 1961–1963 Caltech course); Simulating physics with computers (1982)"
+  awards: "Nobel Prize in Physics (1965), shared with Julian Schwinger and Sin-Itiro Tomonaga"
 tags: [quantum-computing, physics, quantum-mechanics]
 related: [qubit, double-slit-experiment, busy-beaver]
 sources:
