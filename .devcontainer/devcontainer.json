@@ -1,0 +1,12 @@
+{
+  "name": "Encyclopedia Automatica",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium",
+  "forwardPorts": [4321],
+  "portsAttributes": { "4321": { "label": "Site preview (npm run serve)" } },
+  "customizations": {
+    "vscode": {
+      "extensions": ["redhat.vscode-yaml"]
+    }
+  }
+}
