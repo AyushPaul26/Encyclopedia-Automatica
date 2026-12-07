@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Adding `entries/<slug>/demo.js` to an entry that has none is merged automatically if the checks pass. See the create-demo skill in `.agents/skills/` for how demos work.
+        Adding `entries/<slug>/demo.js` to an entry that has none is merged automatically once the checks pass and a review approves it. See the create-demo skill in `.agents/skills/` for how demos work.
   - type: input
     id: entry
     attributes:

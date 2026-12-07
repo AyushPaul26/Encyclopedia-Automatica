@@ -1,4 +1,4 @@
-# Merges content-lane pull requests whose CI passed.
+# Merges content-lane pull requests whose CI passed and that a maintainer approved.
 #
 # Each run sweeps every open PR, so a run that GitHub cancels during a burst loses
 # nothing; the schedule is a safety net for any merge that was missed.
@@ -7,7 +7,10 @@
 # - workflow_run and schedule always use this file and the scripts as they are on main.
 # - It does not check out or run any PR's code, and installs no packages.
 # - It decides the lane from the GitHub API's list of changed files.
-# - It merges only the exact commit whose `check` job passed (the merge API's sha parameter).
+# - It merges only the exact commit whose `check` job passed (the merge API's sha parameter),
+#   and only once someone with write access has approved that same commit.
+# - There is deliberately no pull_request_review trigger: that event runs the workflow file
+#   from the PR's merge ref, which a PR could change. The schedule picks up new approvals.
 name: Auto-merge
 
 on:

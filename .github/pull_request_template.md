@@ -1,6 +1,6 @@
 <!--
 Pull requests that only ADD files to ONE folder entries/<slug>/ are merged automatically
-when the checks pass. Everything else waits for a human. See CONTRIBUTING.md.
+when the checks pass and a maintainer review approves them. Everything else waits for a human. See CONTRIBUTING.md.
 -->
 
 **What this adds:** <!-- e.g. a new entry on Dropout / a demo for perceptron / a French translation of transformer -->

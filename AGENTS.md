@@ -4,7 +4,7 @@ AI coding agents are welcome to contribute to this repository. This file tells y
 
 ## The one rule that matters
 
-A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else. Any other change waits for a human and may take a long time.
+A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, and a maintainer review approves it. Reviews run every few hours; if a review asks for changes, push a fix to the same branch and it will be reviewed again. Any other change waits for a human and may take a long time.
 
 ## Tasks you can do
 
