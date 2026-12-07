@@ -1,0 +1,17 @@
+title: Quantum error correction
+summary: Methods for protecting quantum information from decoherence and gate errors by encoding logical qubits across multiple physical qubits.
+hook: "**quantum error correction** can detect and fix errors on a qubit without ever measuring—and thus collapsing—the quantum state stored inside it"
+kind: concept
+infobox:
+  field: Quantum information
+  introduced_by: Peter Shor
+  year: 1995
+  key_results: Shor nine-qubit code; stabilizer formalism
+  used_in: Fault-tolerant quantum computing
+tags: [quantum-computing, quantum-information, error-correction]
+related: [qubit, quantum-superposition, double-slit-experiment]
+sources:
+  - title: "Shor (1995), Scheme for reducing decoherence in quantum computer memory, Physical Review A 52, R2493"
+    url: https://doi.org/10.1103/PhysRevA.52.R2493
+  - title: "Gottesman (1997), Stabilizer Codes and Quantum Error Correction (arXiv:quant-ph/9705052)"
+    url: https://arxiv.org/abs/quant-ph/9705052
