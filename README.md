@@ -1,6 +1,8 @@
 # Encyclopedia Automatica
 
-**An encyclopedia of artificial intelligence, with interactive demos, written entirely through pull requests and merged by a machine.**
+*An encyclopedia on autopilot. Mostly.*
+
+**Clear explanations of anything, with demos you can play with and learning paths that take you from the basics, step by step. New entries every day.**
 
 Every page of the site is a folder in [`entries/`](entries/). Add a folder in a pull request, and if the checks pass, a robot merges it within minutes and the site on GitHub Pages rebuilds. No human reads it first.
 

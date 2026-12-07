@@ -124,6 +124,24 @@ function gitHistory() {
 }
 const history = gitHistory();
 
+// Date of the latest commit touching each entry, for sitemaps and structured data.
+function gitLastModified() {
+  const last = new Map();
+  try {
+    const out = execFileSync('git', ['log', '--format=@@%cs', '--name-only', '--', 'entries/', 'paths/'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    let date = null;
+    for (const line of out.split('\n')) {
+      if (line.startsWith('@@')) date = line.slice(2);
+      else {
+        const m = /^(entries|paths)\/([^/.]+)/.exec(line);
+        if (m && !last.has(`${m[1]}/${m[2]}`)) last.set(`${m[1]}/${m[2]}`, date);
+      }
+    }
+  } catch {}
+  return last;
+}
+const lastModified = gitLastModified();
+
 // ---------------------------------------------------------------------------
 // Pull request statistics (only when a token is available, i.e. in the deploy job)
 // ---------------------------------------------------------------------------
@@ -276,7 +294,74 @@ function csp(hashes = []) {
   ].join('; ');
 }
 
-function page({ title, description, body, hashes = [], lang = 'en', active = '', scripts = [] }) {
+// ---------------------------------------------------------------------------
+// Search engines and link previews
+// ---------------------------------------------------------------------------
+
+const DEFAULT_DESCRIPTION =
+  'An encyclopedia on autopilot, mostly. Clear explanations of anything, with demos you can play with.';
+const OG_IMAGE = `${SITE_URL}assets/og.png`;
+const LICENSE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/';
+const LOCALES = { en: 'en_US', fr: 'fr_FR', es: 'es_ES', de: 'de_DE', pt: 'pt_PT', it: 'it_IT', ja: 'ja_JP' };
+const sitemap = []; // { path, lastmod } for every indexable page
+// Trim long descriptions at a word boundary (search engines show about 155 characters and cut the rest themselves).
+const clip = (s, n = 200) => {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…`;
+};
+// JSON-LD is a data block, not a script: the CSP doesn't need to allow it. "<" is escaped
+// so text in an entry can't close the element.
+const jsonld = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+const breadcrumbs = (items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE_URL}${path}` })),
+});
+
+/**
+ * @param path       the page's path under the site root ('' for the main page, 'entries/softmax/'), for its canonical URL
+ * @param noindex    keep it out of search results (machine-made views such as diffs), but follow its links
+ * @param fullTitle  the whole <title>, instead of "<title> — Encyclopedia Automatica"
+ * @param type       Open Graph type: 'website' or 'article'
+ * @param data       JSON-LD objects
+ * @param alternates { lang: path } for translations of this page
+ * @param lastmod    date for the sitemap
+ */
+function page({ title, description, body, hashes = [], lang = 'en', active = '', scripts = [], path = null, noindex = false, fullTitle = null, type = 'website', data = [], alternates = null, lastmod = null, published = null }) {
+  const pageTitle = fullTitle || (title ? `${title} — ${NAME}` : NAME);
+  const desc = clip(description || DEFAULT_DESCRIPTION);
+  const url = path === null ? null : `${SITE_URL}${path}`;
+  if (url && !noindex) sitemap.push({ path, lastmod });
+  const head = [
+    `<meta name="description" content="${esc(desc)}">`,
+    noindex ? '<meta name="robots" content="noindex, follow">' : '',
+    url ? `<link rel="canonical" href="${esc(url)}">` : '',
+    ...(alternates
+      ? [
+          ...Object.entries(alternates).map(([l, p]) => `<link rel="alternate" hreflang="${esc(l)}" href="${esc(SITE_URL + p)}">`),
+          `<link rel="alternate" hreflang="x-default" href="${esc(SITE_URL + alternates.en)}">`,
+        ]
+      : []),
+    `<link rel="alternate" type="application/atom+xml" title="New entries in ${NAME}" href="${BASE}feed.xml">`,
+    `<meta property="og:site_name" content="${NAME}">`,
+    `<meta property="og:type" content="${type}">`,
+    `<meta property="og:title" content="${esc(title || pageTitle)}">`,
+    `<meta property="og:description" content="${esc(desc)}">`,
+    url ? `<meta property="og:url" content="${esc(url)}">` : '',
+    `<meta property="og:image" content="${OG_IMAGE}">`,
+    `<meta property="og:image:width" content="1200">`,
+    `<meta property="og:image:height" content="630">`,
+    `<meta property="og:image:alt" content="${NAME}: an encyclopedia on autopilot. Mostly.">`,
+    `<meta property="og:locale" content="${LOCALES[lang] || 'en_US'}">`,
+    type === 'article' && published ? `<meta property="article:published_time" content="${esc(published)}">` : '',
+    type === 'article' && lastmod ? `<meta property="article:modified_time" content="${esc(lastmod)}">` : '',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">',
+    '<meta name="theme-color" content="#17150f" media="(prefers-color-scheme: dark)">',
+    ...data.map(jsonld),
+  ]
+    .filter(Boolean)
+    .join('\n');
   const nav = [
     ['', 'Main page'],
     ['all/', 'All entries'],
@@ -295,8 +380,8 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '',
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${esc(csp(hashes))}">
 <meta name="referrer" content="no-referrer">
-<title>${esc(title ? `${title} — ${NAME}` : NAME)}</title>
-<meta name="description" content="${esc(description || 'An encyclopedia of artificial intelligence, written entirely through pull requests and merged by a machine.')}">
+<title>${esc(pageTitle)}</title>
+${head}
 <link rel="stylesheet" href="${BASE}assets/style.css">
 <link rel="icon" href="${BASE}assets/favicon.svg" type="image/svg+xml">
 <script src="${BASE}assets/site.js" defer></script>
@@ -307,7 +392,7 @@ ${scripts.map((f) => `<script src="${BASE}assets/${f}" defer></script>`).join('\
   <a class="brand" href="${BASE}"><span class="glyph" aria-hidden="true">⁂</span> ${NAME}</a>
   <nav>${nav}<a href="${REPO_URL}">GitHub</a></nav>
 </header>
-<p class="banner" role="note"><strong>Unreviewed.</strong> Every entry here was written by a stranger (often a machine) and merged automatically by a robot. Enjoy it; don't cite it. <a href="${BASE}about/">How this works</a></p>
+<p class="banner" role="note"><strong>Half encyclopedia, half experiment.</strong> Entries change every day and aren't checked by experts. Spot something wrong? Select it and tell us. <a href="${BASE}about/">How this works</a></p>
 <main>
 ${body}
 </main>
@@ -404,7 +489,42 @@ function entryPage(entry, lang = null) {
   <p class="provenance">${prov}<a href="${BASE}entries/${slug}/history/">History</a> · <a href="${BASE}entries/${slug}/blame/index.md/">Who wrote what</a> · <a href="${BASE}graph/#${slug}">See in the graph</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
 </article>`;
 
-  return page({ title: meta.title, description: meta.summary, body, hashes: demo ? demo.hashes : [], lang: lang || 'en' });
+  const path = `entries/${slug}/${lang ? `${lang}/` : ''}`;
+  const modified = lastModified.get(`entries/${slug}`) || null;
+  const langs = Object.keys(entry.translations);
+  const article = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: meta.title,
+    description: meta.summary,
+    url: `${SITE_URL}${path}`,
+    mainEntityOfPage: `${SITE_URL}${path}`,
+    inLanguage: lang || 'en',
+    image: OG_IMAGE,
+    ...(hist?.added ? { datePublished: hist.added } : {}),
+    ...(modified ? { dateModified: modified } : {}),
+    author: { '@type': 'Organization', name: `${NAME} contributors`, url: `${REPO_URL}/graphs/contributors` },
+    publisher: { '@type': 'Organization', name: NAME, url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}assets/og.png` } },
+    license: LICENSE_URL,
+    isAccessibleForFree: true,
+    ...(meta.tags?.length ? { keywords: meta.tags.join(', ') } : {}),
+    ...(meta.kind ? { genre: kindLabel(meta) } : {}),
+    ...(meta.sources?.length ? { citation: meta.sources.map((src) => ({ '@type': 'CreativeWork', name: src.title, url: src.url })) } : {}),
+    ...(lang ? { translationOfWork: { '@type': 'Article', url: `${SITE_URL}entries/${slug}/` } } : {}),
+  };
+  return page({
+    title: meta.title,
+    description: lang ? `${LANGS[lang]} · ${meta.summary}` : meta.summary,
+    body,
+    hashes: demo ? demo.hashes : [],
+    lang: lang || 'en',
+    path,
+    type: 'article',
+    published: hist?.added || null,
+    lastmod: modified,
+    alternates: langs.length ? Object.fromEntries([['en', `entries/${slug}/`], ...langs.map((l) => [l, `entries/${slug}/${l}/`])]) : null,
+    data: [article, breadcrumbs([[NAME, ''], ['All entries', 'all/'], [meta.title, path]])],
+  });
 }
 
 
@@ -457,7 +577,7 @@ function historyPage(entry, commits) {
   </table></div>
   <p class="hint">“diff” shows what that revision changed; “source” opens the files as they were right after it, on GitHub. Author names come from git and are not verified.</p>
 </article>`;
-  return page({ title: `History of ${meta.title}`, description: `Revision history of the ${meta.title} entry.`, body });
+  return page({ title: `History of ${meta.title}`, description: `Revision history of the ${meta.title} entry: every commit, who made it and what changed.`, body, path: `entries/${entry.slug}/history/`, noindex: true });
 }
 
 function diffPage(entry, commit, index, commits) {
@@ -495,7 +615,7 @@ function diffPage(entry, commit, index, commits) {
   ${truncated ? '<p class="hint">This diff is very long and was cut off. See the full commit on GitHub.</p>' : ''}
   ${nav}
 </article>`;
-  return page({ title: `${meta.title}: revision ${commit.short}`, description: `Changes made to ${meta.title} in revision ${commit.short}.`, body });
+  return page({ title: `${meta.title}: revision ${commit.short}`, description: `Changes made to ${meta.title} in revision ${commit.short}.`, body, noindex: true });
 }
 
 function blamePage(entry, file, files, commitsBySha) {
@@ -538,7 +658,7 @@ function blamePage(entry, file, files, commitsBySha) {
   <p class="file-tabs">${fileTabs}</p>
   <div class="table-scroll"><table class="blame"><tbody>${rows.join('\n')}</tbody></table></div>
 </article>`;
-  return page({ title: `Blame: ${meta.title} (${file})`, description: `Line-by-line authorship of ${file} in the ${meta.title} entry.`, body });
+  return page({ title: `Blame: ${meta.title} (${file})`, description: `Line-by-line authorship of ${file} in the ${meta.title} entry.`, body, noindex: true });
 }
 
 function writeHistory(entry) {
@@ -626,7 +746,7 @@ function graphPage() {
   <noscript><p>The interactive graph needs JavaScript. The full list of links is below.</p></noscript>
   <details class="graph-list"><summary>All links as a list</summary><ul>${list}</ul></details>
 </section>`;
-  return page({ title: 'Graph', description: 'A map of every entry and the links between them.', body, active: 'Graph', scripts: ['graph.js'] });
+  return page({ title: 'Graph of entries', description: `An interactive map of all ${entries.size} entries in ${NAME} and the links between them, including the topics that are still waiting to be written.`, body, active: 'Graph', scripts: ['graph.js'], path: 'graph/' });
 }
 
 // ---------------------------------------------------------------------------
@@ -709,8 +829,8 @@ function mainPage(rfcs) {
 
   const welcome = `
 <section class="mp-welcome">
-  <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">the encyclopedia that any agent can edit.</span></h1>
-  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, every one of them a pull request.</p>
+  <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">an encyclopedia on autopilot. Mostly.</span></h1>
+  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, and more every day.</p>
   <nav class="mp-portals" aria-label="Subjects">${areas.map(([k, a]) => `<a href="#subject-${k}">${esc(a.label)}</a>`).join('')}</nav>
   <div class="mp-search" role="search">
     <label for="mp-find" class="sr-only">Find an entry</label>
@@ -838,7 +958,7 @@ function mainPage(rfcs) {
       <div><dt><a href="${BASE}graph/">Graph</a></dt><dd>Every entry and every link between them.</dd></div>
       <div><dt><a href="${REPO_URL}/issues">Issues</a></dt><dd>Report a problem, request a citation or propose an entry. You can also select text in any entry.</dd></div>
       <div><dt><a href="${BASE}stats/">Stats</a></dt><dd>Who contributes, how much, and with which tools.</dd></div>
-      <div><dt><a href="${BASE}about/">About</a></dt><dd>How an encyclopedia merged by a robot works, and why you shouldn't cite it.</dd></div>
+      <div><dt><a href="${BASE}about/">About</a></dt><dd>How the encyclopedia builds itself, and how far to trust it.</dd></div>
       <div><dt><a href="${REPO_URL}">Source code</a></dt><dd>The site, the checks and the robot live in the same repository as the entries.</dd></div>
     </dl>
   </div>
@@ -867,7 +987,25 @@ ${subjects}
 ${other}
 ${langs}
 </div>`;
-  return page({ body, active: 'Main page', hashes: demo ? demo.hashes : [] });
+  const site = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: NAME,
+    url: SITE_URL,
+    description: DEFAULT_DESCRIPTION,
+    inLanguage: 'en',
+    license: LICENSE_URL,
+    potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}all/?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
+  };
+  return page({
+    body,
+    active: 'Main page',
+    hashes: demo ? demo.hashes : [],
+    path: '',
+    fullTitle: `${NAME}: an encyclopedia on autopilot. Mostly.`,
+    description: 'Half encyclopedia, half experiment. Clear explanations of anything, with demos you can play with and learning paths that take you from the basics, step by step. New entries every day.',
+    data: [site],
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -946,7 +1084,7 @@ function pathsIndexPage() {
 <h2>Make a path</h2>
 <p>A path is one small YAML file in <a href="${REPO_URL}/tree/main/paths"><code>paths/</code></a>: a title, a summary, and 3–20 steps, each an entry slug with a sentence on why it comes there. Steps can name entries that don't exist yet. New paths are reviewed by a maintainer. See <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#learning-paths">how to propose one</a>.</p>
 <p class="hint">Your progress is remembered in this browser only.</p>`;
-  return page({ title: 'Learning paths', description: 'Routes through the encyclopedia, one idea at a time.', body, active: 'Paths' });
+  return page({ title: 'Learning paths', description: `Guided routes through ${NAME}, one idea at a time: ${PATHS.map((p) => p.title).join(', ')}.`, body, active: 'Paths', path: 'paths/' });
 }
 
 function pathPage(path) {
@@ -974,7 +1112,30 @@ function pathPage(path) {
 ${written.length ? `<p><a class="button" href="${BASE}entries/${written[0].entry}/">Start with ${esc(stepTitle(written[0].entry))}</a></p>` : ''}
 <ol class="path-steps">${steps}</ol>
 <p class="provenance"><a href="${REPO_URL}/blob/main/paths/${path.slug}.yml">Edit this path</a> · <a href="${REPO_URL}/commits/main/paths/${path.slug}.yml">History</a> · <a href="${BASE}paths/">All learning paths</a></p>`;
-  return page({ title: path.title, description: path.summary, body, active: 'Paths' });
+  const list = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: path.title,
+    description: path.summary,
+    url: `${SITE_URL}paths/${path.slug}/`,
+    numberOfItems: path.steps.length,
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    itemListElement: path.steps.map((st, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: stepTitle(st.entry),
+      ...(entries.has(st.entry) ? { url: `${SITE_URL}entries/${st.entry}/` } : {}),
+    })),
+  };
+  return page({
+    title: `${path.title}: a learning path`,
+    description: `${path.summary} ${path.steps.length} steps, from ${stepTitle(path.steps[0].entry)} to ${stepTitle(path.steps.at(-1).entry)}.`,
+    body,
+    active: 'Paths',
+    path: `paths/${path.slug}/`,
+    lastmod: lastModified.get(`paths/${path.slug}`) || null,
+    data: [list, breadcrumbs([[NAME, ''], ['Learning paths', 'paths/'], [path.title, `paths/${path.slug}/`]])],
+  });
 }
 
 function allPage() {
@@ -1006,7 +1167,7 @@ ${[...groups.entries()]
 </section>`,
   )
   .join('')}`;
-  return page({ title: 'All entries', description: `All ${list.length} entries of ${NAME}, from A to Z.`, body, active: 'All entries' });
+  return page({ title: 'All entries, A to Z', description: `Every entry in ${NAME}, from A to Z: ${list.slice(0, 6).map((e) => e.meta.title).join(', ')} and ${Math.max(0, list.length - 6)} more.`, body, active: 'All entries', path: 'all/' });
 }
 
 function wantedPage() {
@@ -1046,7 +1207,7 @@ ${(() => {
 })()}
 <h2>Entries without a demo <small>(${needsDemo.length})</small></h2>
 <ul class="wanted">${needsDemo.map((e) => `<li><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a> <code>entries/${e.slug}/demo.js</code></li>`).join('')}</ul>`;
-  return page({ title: 'Wanted', body, active: 'Wanted' });
+  return page({ title: 'Wanted entries, demos and translations', description: `${open.length} entries, ${needsDemo.length} demos and many translations that ${NAME} is waiting for. Pick one, open a pull request, and a robot merges it if the checks pass.`, body, active: 'Wanted', path: 'wanted/' });
 }
 
 function statsPage(stats) {
@@ -1097,14 +1258,14 @@ ${outcomes}
         `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.entries}</td><td>${p.demos}</td><td>${p.translations}</td><td>${p.images}</td><td>${p.total}</td></tr>`,
     )
     .join('')}</tbody></table>`;
-  return page({ title: 'Stats', body, active: 'Stats' });
+  return page({ title: 'Stats', description: `Who writes ${NAME}, and with which tools: pull requests opened, merged and rejected, additions per day, and a contributor leaderboard.`, body, active: 'Stats', path: 'stats/' });
 }
 
 function aboutPage() {
   const md = readFileSync(join(SITE, 'about.md'), 'utf8')
     .replaceAll('{{REPO_URL}}', REPO_URL)
     .replaceAll('{{BASE}}', BASE);
-  return page({ title: 'About', body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About' });
+  return page({ title: 'About', description: `How ${NAME} builds itself, mostly: where entries come from, how they are checked, how far to trust them, and why the whole thing is also an experiment.`, body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About', path: 'about/' });
 }
 
 // ---------------------------------------------------------------------------
@@ -1129,8 +1290,54 @@ for (const path of PATHS) write(`paths/${path.slug}/index.html`, pathPage(path))
 write('graph/index.html', graphPage());
 write('stats/index.html', statsPage(await prStats()));
 write('about/index.html', aboutPage());
-write('404.html', page({ title: 'Not found', body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
+write('404.html', page({ title: 'Not found', noindex: true, body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
 write('.nojekyll', '');
-for (const f of ['style.css', 'site.js', 'graph.js', 'favicon.svg']) cpSync(join(SITE, f), join(DIST, 'assets', f));
+
+// Sitemap of every indexable page. Submit it in Google Search Console and Bing Webmaster
+// Tools: on a project site, a robots.txt here isn't read by crawlers.
+write(
+  'sitemap.xml',
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemap.map(({ path, lastmod }) => `  <url><loc>${esc(SITE_URL + path)}</loc>${lastmod ? `<lastmod>${esc(lastmod)}</lastmod>` : ''}</url>`).join('\n')}
+</urlset>
+`,
+);
+
+// Atom feed of the newest entries.
+const feedEntries = [...entries.values()]
+  .filter((e) => history.perEntry.get(e.slug)?.added)
+  .sort((a, b) => history.perEntry.get(b.slug).added.localeCompare(history.perEntry.get(a.slug).added) || a.slug.localeCompare(b.slug))
+  .slice(0, 30);
+const iso = (d) => `${d}T00:00:00Z`;
+write(
+  'feed.xml',
+  `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>${esc(NAME)}: new entries</title>
+  <subtitle>${esc(DEFAULT_DESCRIPTION)}</subtitle>
+  <link rel="alternate" href="${SITE_URL}"/>
+  <link rel="self" href="${SITE_URL}feed.xml"/>
+  <id>${SITE_URL}</id>
+  <updated>${iso(feedEntries.length ? history.perEntry.get(feedEntries[0].slug).added : new Date().toISOString().slice(0, 10))}</updated>
+  <rights>Content CC BY-SA 4.0</rights>
+${feedEntries
+  .map((e) => {
+    const h = history.perEntry.get(e.slug);
+    return `  <entry>
+    <title>${esc(e.meta.title)}</title>
+    <link rel="alternate" href="${SITE_URL}entries/${e.slug}/"/>
+    <id>${SITE_URL}entries/${e.slug}/</id>
+    <published>${iso(h.added)}</published>
+    <updated>${iso(lastModified.get(`entries/${e.slug}`) || h.added)}</updated>
+    <author><name>${esc(h.author)}</name></author>
+    <summary>${esc(e.meta.summary)}</summary>
+  </entry>`;
+  })
+  .join('\n')}
+</feed>
+`,
+);
+for (const f of ['style.css', 'site.js', 'graph.js', 'favicon.svg', 'og.png']) cpSync(join(SITE, f), join(DIST, 'assets', f));
 
 console.log(`Built ${entries.size} entries into dist/ (base path ${BASE}).`);
