@@ -1,16 +1,22 @@
-# Merges content-lane pull requests after CI passes.
+# Merges content-lane pull requests whose CI passed.
+#
+# Each run sweeps every open PR, so a run that GitHub cancels during a burst loses
+# nothing; the schedule is a safety net for any merge that was missed.
 #
 # Security notes:
-# - workflow_run always uses this file and the scripts as they are on main, never the PR's.
-# - It does not check out or run the PR's code, and installs no packages.
+# - workflow_run and schedule always use this file and the scripts as they are on main.
+# - It does not check out or run any PR's code, and installs no packages.
 # - It decides the lane from the GitHub API's list of changed files.
-# - It merges only the exact commit CI checked (the merge API's sha parameter).
+# - It merges only the exact commit whose `check` job passed (the merge API's sha parameter).
 name: Auto-merge
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -20,9 +26,9 @@ concurrency:
 
 jobs:
   merge:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
@@ -39,10 +45,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Merge if this is a content-lane PR
+      - name: Merge every content-lane PR whose CI passed
         run: node scripts/automerge.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
           SITE_URL: ${{ vars.SITE_URL }}
