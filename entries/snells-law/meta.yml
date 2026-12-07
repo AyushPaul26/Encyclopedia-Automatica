@@ -1,0 +1,25 @@
+title: Snell's Law
+summary: Snell's law predicts how a light ray changes direction when it crosses between transparent materials with different refractive indices.
+kind: concept
+infobox:
+  field: Physics — geometrical optics
+  key_results: "n₁ sin θ₁ = n₂ sin θ₂"
+  used_in: Lenses, prisms, optical fibres and ray tracing
+tags: [physics, optics, light]
+related:
+  - refraction
+  - total-internal-reflection
+  - fermats-principle
+  - rayleigh-scattering
+  - double-slit-experiment
+sources:
+  - title: "HyperPhysics — Refraction of Light"
+    url: https://hyperphysics.phy-astr.gsu.edu/hbase/geoopt/refr.html
+  - title: "HyperPhysics — Total Internal Reflection"
+    url: https://hyperphysics.phy-astr.gsu.edu/hbase/phyopt/totint.html
+  - title: "Michael Fowler — Fermat's Principle of Least Time"
+    url: https://galileoandeinstein.phys.virginia.edu/7010/CM_03_FermatLeastTime.html
+  - title: "Len Berggren — Ibn Sahl, Biographical Encyclopedia of Astronomers"
+    url: https://islamsci.mcgill.ca/RASI/BEA/Ibn_Sahl_BEA.htm
+  - title: "Ronald S. Fishman — Perish, Then Publish: Thomas Harriot and the Sine Law of Refraction"
+    url: https://doi.org/10.1001/archopht.118.3.405
