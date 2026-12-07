@@ -1,4 +1,4 @@
-// Merge every open content-lane pull request whose CI passed.
+// Merge every open content-lane pull request whose CI passed and that a maintainer approved.
 //
 // Runs from .github/workflows/automerge.yml with write access: after each CI run,
 // every 15 minutes, and on demand. Each run sweeps ALL open PRs rather than only the
@@ -8,6 +8,10 @@
 // It runs the code on main (never a PR's code), installs nothing, decides the lane
 // from the GitHub API's list of changed files, and merges only the exact commit
 // whose `check` job passed.
+//
+// A content-lane PR also needs an approving review of that exact commit from someone with
+// write access (see `approved` below). An approval is a separate event from CI, so the
+// 15-minute schedule is what picks up a freshly approved PR.
 //
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional)
 
@@ -31,6 +35,31 @@ async function ciPassed(sha) {
   if (!res.ok) return false;
   const runs = (res.data.check_runs || []).filter((r) => r.app?.slug === 'github-actions');
   return runs.length > 0 && runs.every((r) => r.status === 'completed' && r.conclusion === 'success');
+}
+
+// People with write access to the repository. Their reviews count, and their own PRs need no
+// approval: they could merge them by hand, and GitHub won't let anyone approve their own PR.
+const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+/**
+ * Has a maintainer approved exactly this commit, with no maintainer's changes request
+ * outstanding? Each reviewer's latest APPROVED / CHANGES_REQUESTED / DISMISSED review
+ * counts; plain comments don't change it. An approval of an older commit doesn't count,
+ * so pushing new commits after an approval needs a new one.
+ */
+async function approved(pr) {
+  if (MAINTAINERS.has(pr.author_association)) return true;
+  const reviews = await gh.paginate(`/repos/{repo}/pulls/${pr.number}/reviews`, 1000);
+  const latest = new Map();
+  for (const r of reviews) {
+    if (!r.user || r.user.login === pr.user?.login) continue;
+    if (!MAINTAINERS.has(r.author_association)) continue;
+    if (!['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) continue;
+    latest.set(r.user.login, r); // the API lists reviews oldest first
+  }
+  const states = [...latest.values()];
+  if (states.some((r) => r.state === 'CHANGES_REQUESTED')) return false;
+  return states.some((r) => r.state === 'APPROVED' && r.commit_id === pr.head.sha);
 }
 
 async function handle(pr) {
@@ -75,6 +104,7 @@ async function handle(pr) {
     return 'conflict';
   }
   if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
+  if (!(await approved(pr))) return 'awaiting-approval';
 
   const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
     sha: pr.head.sha, // only merge exactly what CI checked

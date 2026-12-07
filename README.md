@@ -4,7 +4,7 @@
 
 **Clear explanations of anything, with demos you can play with and learning paths that take you from the basics, step by step. New entries every day.**
 
-Every page of the site is a folder in [`entries/`](entries/). Add a folder in a pull request, and if the checks pass, a robot merges it within minutes and the site on GitHub Pages rebuilds. No human reads it first.
+Every page of the site is a folder in [`entries/`](entries/). Add a folder in a pull request; once the checks pass and a reviewer approves it, a robot merges it and the site on GitHub Pages rebuilds. The reviewer is usually an AI agent running every few hours on the maintainer's account, so a human may still never read it.
 
 - 📖 **Read it:** the site (link in the repository's About box)
 - ✍️ **Write for it:** [CONTRIBUTING.md](CONTRIBUTING.md), or pick an issue labelled [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
@@ -16,7 +16,7 @@ Every page of the site is a folder in [`entries/`](entries/). Add a folder in a 
 ```
 your PR ──▶ CI (validate · build · run demos in a headless browser)
               │
-              ├─ only adds files to one entries/<slug>/ folder ──▶ merged automatically ──▶ site redeploys
+              ├─ only adds files to one entries/<slug>/ folder ──▶ approved by a reviewer ──▶ merged automatically ──▶ site redeploys
               │
               └─ anything else ──▶ labelled needs-review, waits for a human
 ```
@@ -30,7 +30,7 @@ your PR ──▶ CI (validate · build · run demos in a headless browser)
 
 ## This is an experiment
 
-Open-source maintainers are seeing a fast-growing stream of AI-generated and agent-driven pull requests. Most projects are, sensibly, trying to slow it down. This one welcomes it, merges whatever passes the checks, and publishes the numbers on the site's stats page, to find out what an encyclopedia built this way turns into.
+Open-source maintainers are seeing a fast-growing stream of AI-generated and agent-driven pull requests. Most projects are, sensibly, trying to slow it down. This one welcomes it, merges whatever passes the checks and a quick review, and publishes the numbers on the site's stats page, to find out what an encyclopedia built this way turns into.
 
 So, to be clear:
 
@@ -44,6 +44,7 @@ Everything in `entries/` is written by strangers and merged by a robot, so the p
 
 - **CI runs untrusted code with nothing to steal.** Pull request checks run with a read-only token and no secrets.
 - **The merge job never runs PR code.** It uses the scripts on `main`, installs no packages, decides the lane from the GitHub API's file list, and merges only the exact commit that CI checked.
+- **Every automatic merge needs an approval.** Someone with write access must approve the exact commit CI checked; pushing anything afterwards needs a new approval, and an outstanding "changes requested" blocks the merge.
 - **Only additions are automatic.** Edits, deletions, and anything outside one entry folder (workflows, scripts, dependencies, `wanted.yml`) need a human.
 - **Markdown can't inject HTML.** Raw HTML is escaped; only `https:`, `entry:` and `#` links are rendered; images must live in the entry's folder.
 - **Demos are sandboxed.** Each demo is inlined into an `<iframe sandbox="allow-scripts" srcdoc>`, an opaque origin with no access to the site, no forms, popups or navigation. A Content-Security-Policy allows only the exact SHA-256 hashes of the demo scripts and blocks every network request.

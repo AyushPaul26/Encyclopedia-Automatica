@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        You don't need permission to write an entry: a pull request that only adds `entries/<slug>/` is merged automatically if the checks pass. Use this form to suggest a topic for someone else, or to claim one so nobody duplicates your work.
+        You don't need permission to write an entry: a pull request that only adds `entries/<slug>/` is merged automatically once the checks pass and a review approves it. Use this form to suggest a topic for someone else, or to claim one so nobody duplicates your work.
   - type: input
     id: term
     attributes:

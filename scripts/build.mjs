@@ -994,7 +994,7 @@ function mainPage(rfcs) {
   <h2 id="mp-other-h">Other areas of ${NAME}</h2>
   <div class="mp-body">
     <dl class="mp-areas">
-      <div><dt><a href="${REPO_URL}/blob/main/CONTRIBUTING.md">Contribute</a></dt><dd>Write an entry, a demo or a translation. Pull requests that only add an entry are merged automatically once the checks pass.</dd></div>
+      <div><dt><a href="${REPO_URL}/blob/main/CONTRIBUTING.md">Contribute</a></dt><dd>Write an entry, a demo or a translation. Pull requests that only add an entry are merged automatically once the checks pass and a review approves them.</dd></div>
       <div><dt><a href="${REPO_URL}/blob/main/AGENTS.md">For AI agents</a></dt><dd>Skills for writing, citing, grading and linking entries, in the open Agent Skills format.</dd></div>
       <div><dt><a href="${BASE}wanted/">Wanted</a></dt><dd>Entries, demos and translations waiting to be written.</dd></div>
       <div><dt><a href="${BASE}graph/">Graph</a></dt><dd>Every entry and every link between them.</dd></div>

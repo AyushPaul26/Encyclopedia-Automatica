@@ -7,9 +7,10 @@ import { execFile } from 'node:child_process';
 const sha = (n) => String(n).padStart(2, '0').repeat(32);
 
 /**
- * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs }
+ * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
+ * reviews: { [number]: reviews }. A PR with no entry in `reviews` has one maintainer approval of its head commit.
  */
-async function run({ prs, files = {}, checks = {}, env = {} }) {
+async function run({ prs, files = {}, checks = {}, reviews = {}, env = {} }) {
   const calls = [];
   const server = createServer((req, res) => {
     let body = '';
@@ -22,6 +23,7 @@ async function run({ prs, files = {}, checks = {}, env = {} }) {
       let m;
       if (req.method === 'GET' && p === '/repos/o/r/pulls') return json(200, prs);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/files$/.exec(p))) return json(200, files[m[1]] || []);
+      if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
       if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) return json(200, { check_runs: checks[m[1]] || [] });
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
@@ -46,11 +48,14 @@ const pr = (n, extra = {}) => ({
   draft: false,
   mergeable: true,
   user: { login: 'someone' },
+  author_association: 'NONE',
   labels: [],
   head: { sha: sha(n) },
   base: { ref: 'main', repo: { default_branch: 'main' } },
   ...extra,
 });
+const review = (state, commit_id, login = 'maintainer', author_association = 'OWNER') => ({ state, commit_id, user: { login }, author_association });
+const approval = (commit_id, login, assoc) => review('APPROVED', commit_id, login, assoc);
 const green = [{ app: { slug: 'github-actions' }, status: 'completed', conclusion: 'success' }];
 const added = (filename) => ({ filename, status: 'added' });
 const merges = (calls) => calls.filter((c) => c.method === 'PUT').map((c) => c.path);
@@ -136,4 +141,47 @@ test('a huge engine-lane PR gets a short comment', async () => {
   const c = calls.find((x) => x.path === '/repos/o/r/issues/7/comments');
   assert.ok(c.body.body.length < 3000, `${c.body.body.length} chars`);
   assert.match(c.body.body, /and \d+ more/);
+});
+
+test('a content PR without a maintainer approval of its head commit is not merged', async () => {
+  const prs = [1, 2, 3, 4, 5, 6].map((n) => pr(n));
+  const files = Object.fromEntries(prs.map((p) => [p.number, [added(`entries/e${p.number}/index.md`)]]));
+  const checks = Object.fromEntries(prs.map((p) => [p.head.sha, green]));
+  const reviews = {
+    1: [], // no review at all
+    2: [approval(sha(99))], // approved an older commit
+    3: [approval(sha(3), 'stranger', 'NONE'), approval(sha(3), 'fan', 'CONTRIBUTOR')], // no write access
+    4: [approval(sha(4), 'someone', 'COLLABORATOR')], // the PR's own author
+    5: [review('COMMENTED', sha(5))], // a comment is not an approval
+    6: [approval(sha(6)), review('CHANGES_REQUESTED', sha(6), 'other-maintainer', 'MEMBER')], // a maintainer still wants changes
+  };
+  const { calls, code } = await run({ prs, files, checks, reviews });
+  assert.equal(code, 0);
+  assert.equal(merges(calls).length, 0);
+  assert.ok(!calls.some((c) => c.method !== 'GET'), 'waiting PRs get no comments or labels');
+});
+
+test('the latest review per maintainer counts', async () => {
+  const prs = [pr(1), pr(2)];
+  const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')] };
+  const checks = { [sha(1)]: green, [sha(2)]: green };
+  const reviews = {
+    1: [review('CHANGES_REQUESTED', sha(98)), review('COMMENTED', sha(1)), approval(sha(1))], // changes requested, then fixed and approved
+    2: [approval(sha(2)), review('CHANGES_REQUESTED', sha(2))], // approved, then changed their mind
+  };
+  const { calls } = await run({ prs, files, checks, reviews });
+  assert.deepEqual(merges(calls), ['/repos/o/r/pulls/1/merge']);
+});
+
+test('a PR opened by someone with write access needs no approval', async () => {
+  const p = pr(4, { author_association: 'OWNER' });
+  const { calls } = await run({ prs: [p], files: { 4: [added('entries/x/index.md')] }, checks: { [p.head.sha]: green }, reviews: { 4: [] } });
+  assert.equal(merges(calls).length, 1);
+});
+
+test('an approved engine-lane PR is still not merged', async () => {
+  const p = pr(7);
+  const files = { 7: [{ filename: 'scripts/automerge.mjs', status: 'modified' }] };
+  const { calls } = await run({ prs: [p], files, checks: { [p.head.sha]: green } });
+  assert.equal(merges(calls).length, 0);
 });

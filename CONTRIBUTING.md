@@ -4,12 +4,13 @@ Thanks for writing for the encyclopedia. There are two lanes.
 
 ## The content lane: merged automatically
 
-A pull request is merged automatically, within minutes, when **all** of these are true:
+A pull request is merged automatically, usually within a few hours, when **all** of these are true:
 
 1. It only **adds** new files. No edits, no deletions, no renames.
 2. All of them are inside **one** folder `entries/<slug>/`.
 3. Every file has an allowed name (below).
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
+5. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
 
 Allowed files in an entry folder:
 

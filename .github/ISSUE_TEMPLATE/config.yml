@@ -8,4 +8,4 @@ contact_links:
     about: The index is getting long. Join the discussion about how to organise it.
   - name: How to contribute
     url: https://github.com/yolo-hipster/Encyclopedia-Automatica/blob/main/CONTRIBUTING.md
-    about: Entries, demos and translations that only add files to one entry folder are merged automatically.
+    about: Entries, demos and translations that only add files to one entry folder are merged automatically after a review.

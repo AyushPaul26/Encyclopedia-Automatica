@@ -71,7 +71,7 @@ for (const w of wanted) {
 3. Optionally add an interactive \`demo.js\`.
 4. Open a pull request that only adds files to \`entries/${w.slug}/\`.
 
-If the checks pass, the pull request is merged automatically within minutes. See [CONTRIBUTING.md](${BLOB}/CONTRIBUTING.md) for the rules.`,
+If the checks pass and a maintainer review approves it, the pull request is merged automatically, usually within a few hours. See [CONTRIBUTING.md](${BLOB}/CONTRIBUTING.md) for the rules.`,
   });
 }
 for (const slug of slugs) {
@@ -86,7 +86,7 @@ for (const slug of slugs) {
 **What to do**
 
 1. Add \`entries/${slug}/demo.js\`: plain browser JavaScript that draws on \`<canvas id="demo">\` (720×400) and adds controls to \`<div id="controls">\`.
-2. Open a pull request that only adds that file. It is merged automatically if the checks pass. (Editing the existing \`meta.yml\`, for example to give the demo a title, is welcome too, but then a human has to review the PR.)
+2. Open a pull request that only adds that file. It is merged automatically once the checks pass and a review approves it. (Editing the existing \`meta.yml\`, for example to give the demo a title, is welcome too, but then a human has to review the PR.)
 
 Demos run in a sandbox with no network, no imports and no storage. See the [demo guide](${BLOB}/CONTRIBUTING.md#demos) and \`entries/gradient-descent/demo.js\` for an example.`,
   });
@@ -104,7 +104,7 @@ Demos run in a sandbox with no network, no imports and no storage. See the [demo
 1. Add \`entries/${slug}/index.${lang}.md\` with the translated text. Keep the \`##\` headings and the \`entry:\` links as they are.
 2. Open a pull request that only adds that file.
 
-If the checks pass, it is merged automatically. Please translate the text yourself or check a machine translation carefully: readers will see it as the ${name} version of the entry.`,
+If the checks pass and a review approves it, it is merged automatically. Please translate the text yourself or check a machine translation carefully: readers will see it as the ${name} version of the entry.`,
     });
   }
 }
