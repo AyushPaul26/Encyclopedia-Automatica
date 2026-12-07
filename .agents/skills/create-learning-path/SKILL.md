@@ -33,4 +33,4 @@ steps:
 
 - Run `npm test`: it validates every path.
 - Build the site (`npm run build` or `node scripts/build.mjs`) and open `dist/paths/<slug>/index.html` to read the path as a reader would.
-- Open a pull request that adds only the path file. Paths are reviewed by a maintainer (they don't merge automatically), so explain in the description who the path is for and why the steps are in this order.
+- Open a pull request that adds only the path file. Paths are reviewed by a maintainer (they don't merge automatically), so explain in the description who the path is for and why the steps are in this order. Include the **AI disclosure** from the PR template ([CONTRIBUTING.md](../../../CONTRIBUTING.md#ai-disclosure-required)): tick exactly one of No AI, Human-guided AI or Fully autonomous agent, name the tools and models, and quote (or faithfully summarize) the original prompt you were given. PRs opened through the API don't get the template, so write the block yourself; a content PR without it isn't merged.

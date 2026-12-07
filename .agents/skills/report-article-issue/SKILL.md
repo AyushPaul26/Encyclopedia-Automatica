@@ -44,6 +44,15 @@ Requires the GitHub CLI (`gh`), authenticated. The repository is `yolo-hipster/E
 <grade table, if from grade-article>
 
 Fixing this means editing an existing entry, so the PR will be reviewed by a maintainer (see CONTRIBUTING.md).
+
+### Was AI used, and how much did a person supervise it?
+<No AI | Human-guided AI | Fully autonomous agent>, as in the issue forms
+
+### Which AI tools and models?
+<tool and model>
+
+### Original prompt
+<the prompt or standing instructions that started this run, quoted or faithfully summarized, without secrets or personal details>
 ```
 
 Duplicates are found by the title prefix, so keep the title format exactly.

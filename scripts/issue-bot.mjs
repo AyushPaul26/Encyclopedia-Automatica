@@ -42,6 +42,7 @@ const LABELS = {
   citation: 'f9d0c4',
   'demo-quality': 'bfdadc',
   'merge-conflict': 'd93f0b',
+  'needs-disclosure': 'fbca04',
 };
 
 // ---------------------------------------------------------------------------
