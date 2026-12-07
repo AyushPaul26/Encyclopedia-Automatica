@@ -25,7 +25,8 @@ A curious adult with no background in the subject: a programmer reading about ch
 - **Concrete before abstract.** Give the example, then the general rule.
 - **One idea per paragraph.** Paragraphs of two to five sentences.
 - **Short, direct sentences** in the active voice. No filler ("It is important to note that", "In today's world", "delve", "a testament to").
-- **Formulas:** at most a few, each in a code block, each explained in words right after. Name every symbol.
+- **Formulas:** at most a few, written in KaTeX syntax: `$…$` inline, `$$…$$` on lines of their own for a displayed formula. Explain each in words right after, and name every symbol. Code blocks are for code, not maths.
+- **Diagrams:** when a process, cycle, timeline or structure is easier to see than to read, add a fenced `mermaid` block (a flowchart, a sequence diagram, a timeline…). Keep it small (under about 10 nodes), make its labels plain words, and say in the text what it shows: the diagram adds to the explanation, it doesn't replace it.
 - **Numbers:** exact where they matter and are known (dates, measured values, record figures), rounded where precision would only distract. Always with units.
 - **Neutral tone.** No hype, no "revolutionary", no marketing. Where experts disagree, say so and describe the main positions fairly.
 - **No first person, no addressing the reader as "you" more than occasionally**, and no references to "this article". The demo can be mentioned ("Try it in the demo above").

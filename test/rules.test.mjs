@@ -209,3 +209,20 @@ test('a copied extra demo is caught, within an entry too', () => {
   const within = findDuplicates([e('qubit', [['demo.js', demo], ['demo-again.js', demo]])], new Set(['qubit/demo-again.js']));
   assert.deepEqual(within.map((d) => [d.file, d.of]), [['qubit/demo-again.js', 'qubit/demo.js']]);
 });
+
+import { checkMath, findMath } from '../scripts/lib/math.mjs';
+import { findDiagrams } from '../scripts/lib/diagrams.mjs';
+
+test('math: what counts as a formula', () => {
+  const md = 'It costs $5 and $10. Euler: $e^{i\\pi} + 1 = 0$. In code: `$x$`. A literal \\$3.\n\n$$\n\\sum_i x_i\n$$\n\n```math\na^2\n```\n\n```js\nconst p = "$y$";\n```';
+  assert.deepEqual(findMath(md).map((m) => m.tex).sort(), ['\\sum_i x_i', 'a^2', 'e^{i\\pi} + 1 = 0'].sort());
+  assert.deepEqual(checkMath('$\\frac{1}{2}$ and $$\n\\int_0^1 x\\,dx\n$$', 'x.md'), []);
+  assert.equal(checkMath('broken $\\frac{1}{$ here', 'x.md').length, 1);
+  assert.equal(checkMath('no trust: $\\href{javascript:alert(1)}{x}$', 'x.md').length, 0, 'renders as text, without a link');
+  // Math isn't mistaken for raw HTML.
+  assert.deepEqual(validateMarkdown('A'.repeat(200) + ' where $a<b>c$ holds.', { fileName: 'x.md' }), []);
+});
+
+test('diagrams: mermaid blocks are found', () => {
+  assert.deepEqual(findDiagrams('text\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\n```js\nx\n```'), ['flowchart TD\n  A --> B']);
+});

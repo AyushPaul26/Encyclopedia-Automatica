@@ -6,9 +6,11 @@ In machine learning, the "hillside" is the [loss function](entry:loss-function):
 
 The **gradient** of the loss is a vector that points in the direction where the loss increases fastest. Gradient descent steps the other way:
 
-```
-parameters = parameters - learning_rate * gradient(loss, parameters)
-```
+$$
+\text{parameters} \leftarrow \text{parameters} - \text{learning rate} \times \nabla\,\text{loss}(\text{parameters})
+$$
+
+Here $\nabla$ ("nabla") stands for the gradient.
 
 The [learning rate](entry:learning-rate) controls the size of each step.
 

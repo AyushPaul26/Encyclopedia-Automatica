@@ -161,21 +161,21 @@ main:has(.graph-page) { max-width: 72rem; }
 .graph-wrap { position: relative; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); overflow: hidden; }
 #graph { display: block; width: 100%; height: min(72vh, 640px); touch-action: none; cursor: grab; user-select: none; }
 #graph:active { cursor: grabbing; }
-.edge { stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 1.2; }
-.edge.related { stroke-dasharray: 4 4; stroke-opacity: 0.25; }
-.edge.to-missing { stroke: var(--missing); stroke-opacity: 0.25; }
-.node { cursor: pointer; }
-.node circle:first-child { fill: var(--node, #9a927f); stroke: var(--card); stroke-width: 2; }
-.node .demo-dot { fill: var(--card); }
-.node text { font: 600 11px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.node.missing circle:first-child { fill: var(--card); stroke: var(--missing); stroke-width: 1.5; stroke-dasharray: 2 2; }
-.node.missing text { fill: var(--missing); font-weight: 400; }
-.node:focus { outline: none; }
-.node:focus circle:first-child { stroke: var(--ink); stroke-width: 3; }
-.zoomed-out .node:not(.lit) text { display: none; }
-.has-focus .node:not(.lit) { opacity: 0.18; }
-.has-focus .edge:not(.lit) { opacity: 0.08; }
-.edge.lit { stroke: var(--accent); stroke-opacity: 0.9; stroke-width: 2; }
+#graph .edge { stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 1.2; }
+#graph .edge.related { stroke-dasharray: 4 4; stroke-opacity: 0.25; }
+#graph .edge.to-missing { stroke: var(--missing); stroke-opacity: 0.25; }
+#graph .node { cursor: pointer; }
+#graph .node circle:first-child { fill: var(--node, #9a927f); stroke: var(--card); stroke-width: 2; }
+#graph .node .demo-dot { fill: var(--card); }
+#graph .node text { font: 600 11px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+#graph .node.missing circle:first-child { fill: var(--card); stroke: var(--missing); stroke-width: 1.5; stroke-dasharray: 2 2; }
+#graph .node.missing text { fill: var(--missing); font-weight: 400; }
+#graph .node:focus { outline: none; }
+#graph .node:focus circle:first-child { stroke: var(--ink); stroke-width: 3; }
+#graph.zoomed-out .node:not(.lit) text { display: none; }
+#graph.has-focus .node:not(.lit) { opacity: 0.18; }
+#graph.has-focus .edge:not(.lit) { opacity: 0.08; }
+#graph .edge.lit { stroke: var(--accent); stroke-opacity: 0.9; stroke-width: 2; }
 .area-ai { --node: #b4441f; }
 .area-physics { --node: #1c7a82; }
 .area-chemistry { --node: #d4a72c; }
@@ -189,9 +189,9 @@ main:has(.graph-page) { max-width: 72rem; }
 .swatch.area-missing { background: transparent; border: 1.5px dashed var(--missing); }
 .graph-list { font: 0.9rem/1.6 var(--sans); margin-top: 1rem; }
 .graph-list summary { cursor: pointer; color: var(--muted); }
-.node .hit { fill: transparent; stroke: none; }
-.node.missing:not(.lit) text { opacity: 0; transition: opacity .15s; }
-.zoomed-in .node.missing text, .node.missing:hover text { opacity: 1; }
+#graph .node .hit { fill: transparent; stroke: none; }
+#graph .node.missing:not(.lit) text { opacity: 0; transition: opacity .15s; }
+#graph.zoomed-in .node.missing text, #graph .node.missing:hover text { opacity: 1; }
 
 /* Select text to open an issue */
 .select-bar { position: absolute; z-index: 10; display: flex; gap: 2px; padding: 3px; background: var(--ink); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); font: 600 0.8rem var(--sans); }
@@ -321,3 +321,12 @@ main:has(.mainpage) { max-width: 72rem; }
 .step:target .step-body { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .mp-paths { --hue: #1c7a82; }
 .more-demos { clear: both; }
+
+/* Formulas (KaTeX) and diagrams (Mermaid, rendered at build time) */
+.math-display { overflow-x: auto; overflow-y: hidden; margin: 1.2rem 0; padding: 0.2rem 0; }
+.katex { font-size: 1.08em; }
+.math-error { color: var(--missing); }
+.diagram { margin: 1.5rem 0; padding: 1rem; background: #fffdf8; border: 1px solid var(--rule); border-radius: 6px; text-align: center; overflow-x: auto; }
+.diagram svg { max-width: 100%; height: auto; }
+.diagram-error { text-align: left; color: var(--ink); background: var(--card); }
+.diagram-error figcaption { font: 0.85rem var(--sans); color: var(--missing); margin-bottom: 0.5rem; }

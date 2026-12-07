@@ -2,11 +2,11 @@ Many chemical reactions can run in both directions. Nitrogen and hydrogen combin
 
 ## The equilibrium constant
 
-For a reaction `aA + bB ⇌ cC + dD`, the ratio
+For a reaction $a\mathrm{A} + b\mathrm{B} \rightleftharpoons c\mathrm{C} + d\mathrm{D}$, the ratio
 
-```
-K = [C]ᶜ [D]ᵈ / ([A]ᵃ [B]ᵇ)
-```
+$$
+K = \frac{[\mathrm{C}]^c\,[\mathrm{D}]^d}{[\mathrm{A}]^a\,[\mathrm{B}]^b}
+$$
 
 measured at equilibrium is the same every time at a given temperature, wherever you started from. This is the **law of mass action**, stated by Cato Guldberg and Peter Waage in 1864. Square brackets mean concentrations.
 
