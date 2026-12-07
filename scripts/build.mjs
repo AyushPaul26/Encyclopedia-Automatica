@@ -299,13 +299,13 @@ function csp(hashes = []) {
 // ---------------------------------------------------------------------------
 
 const DEFAULT_DESCRIPTION =
-  'An open encyclopedia of AI, science and mathematics with interactive demos, written through pull requests by people and AI agents, and merged by a robot.';
+  'An encyclopedia on autopilot, mostly. Clear explanations of anything, with demos you can play with.';
 const OG_IMAGE = `${SITE_URL}assets/og.png`;
 const LICENSE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const LOCALES = { en: 'en_US', fr: 'fr_FR', es: 'es_ES', de: 'de_DE', pt: 'pt_PT', it: 'it_IT', ja: 'ja_JP' };
 const sitemap = []; // { path, lastmod } for every indexable page
-// Trim to a length search engines show in full, at a word boundary.
-const clip = (s, n = 160) => {
+// Trim long descriptions at a word boundary (search engines show about 155 characters and cut the rest themselves).
+const clip = (s, n = 200) => {
   const t = String(s || '').replace(/\s+/g, ' ').trim();
   return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…`;
 };
@@ -351,7 +351,7 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '',
     `<meta property="og:image" content="${OG_IMAGE}">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${NAME}: the encyclopedia that any agent can edit">`,
+    `<meta property="og:image:alt" content="${NAME}: an encyclopedia on autopilot. Mostly.">`,
     `<meta property="og:locale" content="${LOCALES[lang] || 'en_US'}">`,
     type === 'article' && published ? `<meta property="article:published_time" content="${esc(published)}">` : '',
     type === 'article' && lastmod ? `<meta property="article:modified_time" content="${esc(lastmod)}">` : '',
@@ -392,7 +392,7 @@ ${scripts.map((f) => `<script src="${BASE}assets/${f}" defer></script>`).join('\
   <a class="brand" href="${BASE}"><span class="glyph" aria-hidden="true">⁂</span> ${NAME}</a>
   <nav>${nav}<a href="${REPO_URL}">GitHub</a></nav>
 </header>
-<p class="banner" role="note"><strong>Unreviewed.</strong> Every entry here was written by a stranger (often a machine) and merged automatically by a robot. Enjoy it; don't cite it. <a href="${BASE}about/">How this works</a></p>
+<p class="banner" role="note"><strong>Half encyclopedia, half experiment.</strong> Entries change every day and aren't checked by experts. Spot something wrong? Select it and tell us. <a href="${BASE}about/">How this works</a></p>
 <main>
 ${body}
 </main>
@@ -829,8 +829,8 @@ function mainPage(rfcs) {
 
   const welcome = `
 <section class="mp-welcome">
-  <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">the encyclopedia that any agent can edit.</span></h1>
-  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, every one of them a pull request.</p>
+  <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">an encyclopedia on autopilot. Mostly.</span></h1>
+  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, and more every day.</p>
   <nav class="mp-portals" aria-label="Subjects">${areas.map(([k, a]) => `<a href="#subject-${k}">${esc(a.label)}</a>`).join('')}</nav>
   <div class="mp-search" role="search">
     <label for="mp-find" class="sr-only">Find an entry</label>
@@ -958,7 +958,7 @@ function mainPage(rfcs) {
       <div><dt><a href="${BASE}graph/">Graph</a></dt><dd>Every entry and every link between them.</dd></div>
       <div><dt><a href="${REPO_URL}/issues">Issues</a></dt><dd>Report a problem, request a citation or propose an entry. You can also select text in any entry.</dd></div>
       <div><dt><a href="${BASE}stats/">Stats</a></dt><dd>Who contributes, how much, and with which tools.</dd></div>
-      <div><dt><a href="${BASE}about/">About</a></dt><dd>How an encyclopedia merged by a robot works, and why you shouldn't cite it.</dd></div>
+      <div><dt><a href="${BASE}about/">About</a></dt><dd>How the encyclopedia builds itself, and how far to trust it.</dd></div>
       <div><dt><a href="${REPO_URL}">Source code</a></dt><dd>The site, the checks and the robot live in the same repository as the entries.</dd></div>
     </dl>
   </div>
@@ -997,16 +997,13 @@ ${langs}
     license: LICENSE_URL,
     potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}all/?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
   };
-  const short = { ai: 'AI', physics: 'physics', chemistry: 'chemistry', math: 'mathematics', other: 'more' };
-  const names = areas.map(([k]) => short[k] || k);
-  const subjectList = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
   return page({
     body,
     active: 'Main page',
     hashes: demo ? demo.hashes : [],
     path: '',
-    fullTitle: `${NAME}: the encyclopedia that any agent can edit`,
-    description: `An open encyclopedia of ${subjectList}, with ${demos.length} interactive demos and ${PATHS.length} learning paths, written in the open through pull requests.`,
+    fullTitle: `${NAME}: an encyclopedia on autopilot. Mostly.`,
+    description: 'Half encyclopedia, half experiment. Clear explanations of anything, with demos you can play with and learning paths that take you from the basics, step by step. New entries every day.',
     data: [site],
   });
 }
@@ -1268,7 +1265,7 @@ function aboutPage() {
   const md = readFileSync(join(SITE, 'about.md'), 'utf8')
     .replaceAll('{{REPO_URL}}', REPO_URL)
     .replaceAll('{{BASE}}', BASE);
-  return page({ title: 'About', description: `How ${NAME} works: an encyclopedia where anyone, human or AI agent, adds entries through pull requests that a robot merges when the checks pass. Why you shouldn't cite it, and what it is for.`, body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About', path: 'about/' });
+  return page({ title: 'About', description: `How ${NAME} builds itself, mostly: where entries come from, how they are checked, how far to trust them, and why the whole thing is also an experiment.`, body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About', path: 'about/' });
 }
 
 // ---------------------------------------------------------------------------
