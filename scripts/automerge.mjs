@@ -1,105 +1,126 @@
-// Merge a pull request automatically if it is in the content lane and CI passed.
+// Merge every open content-lane pull request whose CI passed.
 //
-// Runs from .github/workflows/automerge.yml on `workflow_run`, with write access.
-// It runs the code on main (never the PR's code), installs nothing, and decides the
-// lane from the GitHub API's list of changed files, not from anything the PR says.
+// Runs from .github/workflows/automerge.yml with write access: after each CI run,
+// every 15 minutes, and on demand. Each run sweeps ALL open PRs rather than only the
+// one that triggered it, because GitHub cancels queued runs in a concurrency group
+// during bursts; a sweep makes any cancelled run harmless.
 //
-// Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, HEAD_SHA, WORKFLOW_PATH, SITE_URL (optional)
+// It runs the code on main (never a PR's code), installs nothing, decides the lane
+// from the GitHub API's list of changed files, and merges only the exact commit
+// whose `check` job passed.
+//
+// Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional)
 
 import { classifyPR } from './lib/rules.mjs';
 import { client } from './lib/github.mjs';
 
-const { HEAD_SHA, WORKFLOW_PATH } = process.env;
 const gh = client();
-const SITE_URL = (process.env.SITE_URL || `https://${gh.repo.split('/')[0].toLowerCase()}.github.io/${gh.repo.split('/')[1]}/`).replace(/\/?$/, '/');
+const [OWNER, NAME] = gh.repo.split('/');
+const SITE_URL = (process.env.SITE_URL || `https://${OWNER.toLowerCase()}.github.io/${NAME}/`).replace(/\/?$/, '/');
+const MAX_MERGES = Number(process.env.MAX_MERGES || 25);
+const SKIP_LABELS = new Set(['no-automerge', 'needs-review']);
 const log = (...a) => console.log(...a);
 const clean = (s) => String(s).replace(/[\r\n]/g, ' ').slice(0, 300);
+const comment = (n, body) => gh.request('POST', `/repos/{repo}/issues/${n}/comments`, { body });
+const addLabel = (n, name) => gh.request('POST', `/repos/{repo}/issues/${n}/labels`, { labels: [name] });
+const removeLabel = (n, name) => gh.request('DELETE', `/repos/{repo}/issues/${n}/labels/${encodeURIComponent(name)}`);
 
-if (WORKFLOW_PATH !== '.github/workflows/ci.yml') {
-  log(`Ignoring run of ${WORKFLOW_PATH}: only the CI workflow on main counts.`);
-  process.exit(0);
-}
-if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(HEAD_SHA || '')) throw new Error('HEAD_SHA is missing or malformed');
-
-// Fork PRs don't appear in workflow_run.pull_requests, so find the PR by its head commit.
-const open = await gh.paginate('/repos/{repo}/pulls?state=open&sort=updated&direction=desc', 500);
-const pr = open.find((p) => p.head.sha === HEAD_SHA);
-if (!pr) {
-  log(`No open PR has head ${HEAD_SHA}; it was probably updated or closed. Nothing to do.`);
-  process.exit(0);
-}
-const n = pr.number;
-log(`PR #${n} by @${pr.user.login}`);
-
-if (pr.draft) {
-  log('Draft PR; skipping.');
-  process.exit(0);
-}
-if (pr.base.ref !== pr.base.repo.default_branch) {
-  log(`PR targets ${pr.base.ref}, not the default branch; skipping.`);
-  process.exit(0);
-}
-const labels = pr.labels.map((l) => l.name);
-if (labels.includes('no-automerge')) {
-  log('Labelled no-automerge; skipping.');
-  process.exit(0);
+/** Did the `check` job from GitHub Actions pass on exactly this commit? */
+async function ciPassed(sha) {
+  const res = await gh.request('GET', `/repos/{repo}/commits/${sha}/check-runs?check_name=check&filter=latest&per_page=20`);
+  if (!res.ok) return false;
+  const runs = (res.data.check_runs || []).filter((r) => r.app?.slug === 'github-actions');
+  return runs.length > 0 && runs.every((r) => r.status === 'completed' && r.conclusion === 'success');
 }
 
-const files = await gh.paginate(`/repos/{repo}/pulls/${n}/files`, 3000);
-const lane = classifyPR(files.map((f) => ({ filename: f.filename, status: f.status })));
+async function handle(pr) {
+  const n = pr.number;
+  const labels = new Set(pr.labels.map((l) => l.name));
+  if (pr.draft || pr.base.ref !== pr.base.repo.default_branch) return 'skipped';
+  if ([...labels].some((l) => SKIP_LABELS.has(l))) return 'skipped';
+  if (!(await ciPassed(pr.head.sha))) return 'waiting';
 
-if (lane.lane !== 'content') {
-  log(`Engine lane:\n${lane.reasons.join('\n')}`);
-  if (!labels.includes('needs-review')) {
-    await gh.request('POST', `/repos/{repo}/issues/${n}/labels`, { labels: ['needs-review'] });
-    await gh.request('POST', `/repos/{repo}/issues/${n}/comments`, {
-      body:
-        `🤖 Thanks! This pull request can't be merged automatically, so it will wait for a human maintainer.\n\n` +
+  const files = await gh.paginate(`/repos/{repo}/pulls/${n}/files`, 3000);
+  const lane = classifyPR(files.map((f) => ({ filename: f.filename, status: f.status })));
+
+  if (lane.lane !== 'content') {
+    log(`#${n}: engine lane`);
+    await addLabel(n, 'needs-review');
+    await comment(
+      n,
+      `🤖 Thanks! This pull request can't be merged automatically, so it will wait for a human maintainer.\n\n` +
         lane.reasons.slice(0, 15).map((r) => `- ${clean(r)}`).join('\n') +
         (lane.reasons.length > 15 ? `\n- …and ${lane.reasons.length - 15} more.` : '') +
         `\n\nAutomatic merges only **add new files to a single \`entries/<slug>/\` folder**. ` +
         `If you meant to add an entry, a demo or a translation, see [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md).`,
-    });
+    );
+    return 'engine';
   }
-  process.exit(0);
-}
 
-// Wait for GitHub to compute mergeability.
-let state = pr;
-for (let i = 0; i < 6 && (state.mergeable === null || state.mergeable === undefined); i++) {
-  await new Promise((r) => setTimeout(r, 3000));
-  state = (await gh.request('GET', `/repos/{repo}/pulls/${n}`)).data;
-}
-if (state.head.sha !== HEAD_SHA) {
-  log('The PR changed while we were checking; the next CI run will handle it.');
-  process.exit(0);
-}
-if (state.mergeable === false) {
-  log('PR has conflicts (probably someone else added the same entry first).');
-  await gh.request('POST', `/repos/{repo}/issues/${n}/comments`, {
-    body: `🤖 This pull request conflicts with \`main\`, most likely because \`entries/${lane.slug}/\` already has a file with the same name. Pick another entry from the [wanted list](${SITE_URL}wanted/) or add something it is missing.`,
+  // Wait for GitHub to compute mergeability.
+  let state = pr;
+  for (let i = 0; i < 6 && (state.mergeable === null || state.mergeable === undefined); i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    state = (await gh.request('GET', `/repos/{repo}/pulls/${n}`)).data;
+  }
+  if (state.head.sha !== pr.head.sha) return 'waiting'; // updated meanwhile; the next run handles it
+  if (state.mergeable === false) {
+    if (!labels.has('merge-conflict')) {
+      await addLabel(n, 'merge-conflict');
+      await comment(
+        n,
+        `🤖 This pull request conflicts with \`main\`, most likely because \`entries/${lane.slug}/\` already has a file with the same name. Pick another entry from the [wanted list](${SITE_URL}wanted/) or add something it is missing.`,
+      );
+    }
+    return 'conflict';
+  }
+  if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
+
+  const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
+    sha: pr.head.sha, // only merge exactly what CI checked
+    merge_method: 'squash',
+    commit_title: `entries/${lane.slug}: ${files.map((f) => f.filename.split('/')[2]).join(', ')} (#${n})`,
+    commit_message: 'Merged automatically by the content lane.',
   });
-  process.exit(0);
+  if (!merge.ok) {
+    log(`#${n}: merge failed: ${merge.status} ${JSON.stringify(merge.data)}`);
+    return merge.status === 405 || merge.status === 409 ? 'waiting' : 'failed';
+  }
+  log(`#${n}: merged as ${merge.data.sha}`);
+  await comment(
+    n,
+    `🤖 Merged automatically. It will be live at ${SITE_URL}entries/${lane.slug}/ in a few minutes.\n\nThis repository is an open experiment in machine-written, machine-merged content; see the [about page](${SITE_URL}about/).`,
+  );
+  return 'merged';
 }
 
-const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
-  sha: HEAD_SHA, // only merge exactly what CI checked
-  merge_method: 'squash',
-  commit_title: `entries/${lane.slug}: ${files.map((f) => f.filename.split('/')[2]).join(', ')} (#${n})`,
-  commit_message: `Merged automatically by the content lane.`,
-});
-if (!merge.ok) {
-  log(`Merge failed: ${merge.status} ${JSON.stringify(merge.data)}`);
-  process.exit(merge.status === 405 || merge.status === 409 ? 0 : 1);
+// Oldest first, so a burst is merged in the order it arrived.
+const open = await gh.paginate('/repos/{repo}/pulls?state=open&sort=created&direction=asc', 1000);
+const tally = {};
+let merged = 0;
+for (const pr of open) {
+  if (merged >= MAX_MERGES) {
+    log(`Reached ${MAX_MERGES} merges in this run; the next run continues.`);
+    break;
+  }
+  let result;
+  try {
+    result = await handle(pr);
+  } catch (e) {
+    result = 'failed';
+    log(`#${pr.number}: ${e.message}`);
+  }
+  tally[result] = (tally[result] || 0) + 1;
+  if (result === 'merged') merged++;
 }
-log(`Merged #${n} as ${merge.data.sha}`);
-
-await gh.request('POST', `/repos/{repo}/issues/${n}/comments`, {
-  body: `🤖 Merged automatically. It will be live at ${SITE_URL}entries/${lane.slug}/ in a few minutes.\n\nThis repository is an open experiment in machine-written, machine-merged content; see the [about page](${SITE_URL}about/).`,
-});
+log(`Open PRs: ${open.length}. ${JSON.stringify(tally)}`);
 
 // Merges made with GITHUB_TOKEN don't trigger push workflows, so start the deploy and issue bot.
-for (const wf of ['deploy.yml', 'issues.yml']) {
-  const res = await gh.request('POST', `/repos/{repo}/actions/workflows/${wf}/dispatches`, { ref: pr.base.ref });
-  log(`dispatch ${wf}: ${res.status}`);
+if (merged) {
+  const ref = open[0]?.base.repo.default_branch || 'main';
+  for (const wf of ['deploy.yml', 'issues.yml']) {
+    const res = await gh.request('POST', `/repos/{repo}/actions/workflows/${wf}/dispatches`, { ref });
+    log(`dispatch ${wf}: ${res.status}`);
+  }
 }
+if (tally.failed) process.exitCode = 1;

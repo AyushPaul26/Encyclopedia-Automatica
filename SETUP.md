@@ -70,13 +70,14 @@ To stop a topic from ever being suggested, close its issue; the bot never reopen
 - Disable Wiki and Projects so contributions go through PRs.
 - Add topics such as `ai`, `machine-learning`, `encyclopedia`, `good-first-issue`, `hacktoberfest` (in October) to make the repository easier to find.
 - If one account floods the repo with junk, block it at the organization level (**Organization settings → Moderation → Blocked users**), or label a PR `no-automerge` to hold it.
+- If a merge ever seems stuck, run **Actions → Auto-merge → Run workflow**: each run checks every open PR.
 
 ## How the lanes are enforced
 
 | Step | Runs | Token | Trusts the PR? |
 |---|---|---|---|
 | `CI` (`pull_request`) | the PR's code | read-only, no secrets | yes, because it can't do anything |
-| `Auto-merge` (`workflow_run`) | scripts on `main`, no `npm install` | contents + PRs write | no: re-derives the lane from the API's file list and merges only the commit CI checked |
+| `Auto-merge` (`workflow_run`, every 15 minutes, manual) | scripts on `main`, no `npm install` | contents + PRs write | no: sweeps every open PR, re-derives each lane from the API's file list, and merges only the commit whose `check` job passed |
 | `Deploy` | `main` after merge | Pages write (deploy job only) | content is sanitized and sandboxed by the build |
 | `Issue bot` | `main` | issues write | no: titles come from slugs |
 

@@ -38,6 +38,7 @@ const LABELS = {
   translation: 'd4a72c',
   'needs-review': 'e4e669',
   'no-automerge': '000000',
+  'merge-conflict': 'd93f0b',
 };
 
 // ---------------------------------------------------------------------------
