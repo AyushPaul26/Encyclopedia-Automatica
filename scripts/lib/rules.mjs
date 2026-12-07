@@ -72,27 +72,30 @@ export function classifyPR(files) {
     reasons.push(`The PR changes ${files.length} files, which is more than one entry can hold.`);
   }
 
+  // File names come from contributors and end up in a bot comment: keep them inert.
+  const show = (name) => String(name).replace(/[`<>\r\n]/g, '').slice(0, 120);
+
   const slugs = new Set();
   for (const f of files) {
     const parts = String(f.filename).split('/');
     if (parts.length !== 3 || parts[0] !== 'entries') {
-      reasons.push(`\`${f.filename}\` is outside \`entries/<slug>/\`.`);
+      reasons.push(`\`${show(f.filename)}\` is outside \`entries/<slug>/\`.`);
       continue;
     }
     const [, slug, name] = parts;
     if (!isValidSlug(slug)) {
-      reasons.push(`\`${slug}\` is not a valid slug (lowercase letters, digits and single dashes, max ${MAX_SLUG}).`);
+      reasons.push(`\`${show(slug)}\` is not a valid slug (lowercase letters, digits and single dashes, max ${MAX_SLUG}).`);
     }
     if (!isAllowedEntryFile(name)) {
-      reasons.push(`\`${name}\` is not an allowed file name inside an entry.`);
+      reasons.push(`\`${show(name)}\` is not an allowed file name inside an entry.`);
     }
     if (f.status !== 'added') {
-      reasons.push(`\`${f.filename}\` is ${f.status}; automatic merges only add new files.`);
+      reasons.push(`\`${show(f.filename)}\` is ${show(f.status)}; automatic merges only add new files.`);
     }
     slugs.add(slug);
   }
   if (slugs.size > 1) {
-    reasons.push(`The PR touches ${slugs.size} entries (${[...slugs].join(', ')}); one entry per PR.`);
+    reasons.push(`The PR touches ${slugs.size} entries (${[...slugs].slice(0, 10).map(show).join(', ')}); one entry per PR.`);
   }
 
   if (reasons.length) return { lane: 'engine', reasons };
