@@ -151,3 +151,44 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 0.8em; }
 .blame .age-3 { border-left-color: rgba(180, 68, 31, 0.3); }
 .blame .age-4 { border-left-color: rgba(180, 68, 31, 0.15); }
 main:has(.entry.wide) { max-width: 60rem; }
+
+/* Graph */
+main:has(.graph-page) { max-width: 72rem; }
+.sr-only { position: absolute; left: -9999px; }
+.graph-controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; font: 0.9rem var(--sans); margin: 1rem 0 0.75rem; }
+.graph-controls input[type=search] { padding: 0.45rem 0.8rem; font: 0.95rem var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 6px; min-width: 16rem; }
+.graph-controls button { font: 0.9rem var(--sans); padding: 0.35rem 0.9rem; border: 1.5px solid var(--accent); color: var(--accent); background: transparent; border-radius: 999px; cursor: pointer; }
+.graph-wrap { position: relative; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); overflow: hidden; }
+#graph { display: block; width: 100%; height: min(72vh, 640px); touch-action: none; cursor: grab; user-select: none; }
+#graph:active { cursor: grabbing; }
+.edge { stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 1.2; }
+.edge.related { stroke-dasharray: 4 4; stroke-opacity: 0.25; }
+.edge.to-missing { stroke: var(--missing); stroke-opacity: 0.25; }
+.node { cursor: pointer; }
+.node circle:first-child { fill: var(--node, #9a927f); stroke: var(--card); stroke-width: 2; }
+.node .demo-dot { fill: var(--card); }
+.node text { font: 600 11px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.node.missing circle:first-child { fill: var(--card); stroke: var(--missing); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.node.missing text { fill: var(--missing); font-weight: 400; }
+.node:focus { outline: none; }
+.node:focus circle:first-child { stroke: var(--ink); stroke-width: 3; }
+.zoomed-out .node:not(.lit) text { display: none; }
+.has-focus .node:not(.lit) { opacity: 0.18; }
+.has-focus .edge:not(.lit) { opacity: 0.08; }
+.edge.lit { stroke: var(--accent); stroke-opacity: 0.9; stroke-width: 2; }
+.area-ai { --node: #b4441f; }
+.area-physics { --node: #1c7a82; }
+.area-chemistry { --node: #d4a72c; }
+.area-math { --node: #7b6fa8; }
+.area-other { --node: #9a927f; }
+.graph-tip { position: absolute; max-width: 250px; padding: 0.5rem 0.7rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); font: 0.82rem/1.4 var(--sans); pointer-events: none; z-index: 2; }
+.graph-tip strong { display: block; margin-bottom: 0.2rem; }
+.graph-legend { position: absolute; left: 0.75rem; bottom: 0.6rem; margin: 0; padding: 0.4rem 0.6rem; list-style: none; font: 0.78rem var(--sans); background: color-mix(in srgb, var(--card) 85%, transparent); border-radius: 6px; }
+.graph-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--node); display: inline-block; }
+.swatch.area-missing { background: transparent; border: 1.5px dashed var(--missing); }
+.graph-list { font: 0.9rem/1.6 var(--sans); margin-top: 1rem; }
+.graph-list summary { cursor: pointer; color: var(--muted); }
+.node .hit { fill: transparent; stroke: none; }
+.node.missing:not(.lit) text { opacity: 0; transition: opacity .15s; }
+.zoomed-in .node.missing text, .node.missing:hover text { opacity: 1; }

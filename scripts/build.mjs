@@ -154,8 +154,9 @@ async function prStats() {
 // ---------------------------------------------------------------------------
 
 const redLinks = new Map(); // slug -> Set of entries linking to it
+const bodyLinks = new Map(); // slug -> Set of slugs its English text links to (for the graph)
 
-function renderMarkdown(md, { slug } = {}) {
+function renderMarkdown(md, { slug, trackLinks = false } = {}) {
   const marked = new Marked({ gfm: true, breaks: false });
   marked.use({
     renderer: {
@@ -173,6 +174,10 @@ function renderMarkdown(md, { slug } = {}) {
         const t = title ? ` title="${esc(title)}"` : '';
         if (href.startsWith('entry:')) {
           const target = href.slice(6);
+          if (slug && trackLinks && target !== slug) {
+            if (!bodyLinks.has(slug)) bodyLinks.set(slug, new Set());
+            bodyLinks.get(slug).add(target);
+          }
           if (entries.has(target)) return `<a href="${BASE}entries/${target}/"${t}>${text}</a>`;
           if (slug) {
             if (!redLinks.has(target)) redLinks.set(target, new Set());
@@ -244,9 +249,10 @@ function csp(hashes = []) {
   ].join('; ');
 }
 
-function page({ title, description, body, hashes = [], lang = 'en', active = '' }) {
+function page({ title, description, body, hashes = [], lang = 'en', active = '', scripts = [] }) {
   const nav = [
     ['', 'Index'],
+    ['graph/', 'Graph'],
     ['wanted/', 'Wanted'],
     ['stats/', 'Stats'],
     ['about/', 'About'],
@@ -265,6 +271,7 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '' 
 <link rel="stylesheet" href="${BASE}assets/style.css">
 <link rel="icon" href="${BASE}assets/favicon.svg" type="image/svg+xml">
 <script src="${BASE}assets/site.js" defer></script>
+${scripts.map((f) => `<script src="${BASE}assets/${f}" defer></script>`).join('\n')}
 </head>
 <body>
 <header class="masthead">
@@ -334,11 +341,11 @@ function entryPage(entry, lang = null) {
   <p class="lede">${esc(meta.summary)}</p>
   ${langLinks}
   ${demo ? demo.html : noDemo}
-  <div class="prose">${renderMarkdown(md, { slug })}</div>
+  <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang })}</div>
   ${sources}
   ${related}
   ${tags}
-  <p class="provenance">${prov}<a href="${BASE}entries/${slug}/history/">History</a> · <a href="${BASE}entries/${slug}/blame/index.md/">Who wrote what</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
+  <p class="provenance">${prov}<a href="${BASE}entries/${slug}/history/">History</a> · <a href="${BASE}entries/${slug}/blame/index.md/">Who wrote what</a> · <a href="${BASE}graph/#${slug}">See in the graph</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
 </article>`;
 
   return page({ title: meta.title, description: meta.summary, body, hashes: demo ? demo.hashes : [], lang: lang || 'en' });
@@ -492,6 +499,79 @@ function writeHistory(entry) {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// Graph of entries
+// ---------------------------------------------------------------------------
+
+// Provisional subject areas from free-form tags, until the category RFC (#60) decides.
+const AREAS = [
+  ['ai', 'AI & machine learning', ['machine-learning', 'deep-learning', 'neural-networks', 'transformers', 'nlp', 'training', 'optimization', 'classification', 'clustering', 'unsupervised-learning', 'generalization', 'language-models', 'reinforcement-learning']],
+  ['physics', 'Physics', ['quantum-physics', 'physics', 'waves', 'quantum-computing', 'thermodynamics']],
+  ['chemistry', 'Chemistry', ['chemistry', 'kinetics']],
+  ['math', 'Mathematics & computation', ['mathematics', 'number-theory', 'set-theory', 'geometry', 'computability', 'turing-machines', 'cellular-automata', 'dynamical-systems', 'probability', 'paradoxes', 'unsolved-problems']],
+];
+function areaOf(tags = []) {
+  for (const [key, , list] of AREAS) if (tags.some((t) => list.includes(t))) return key;
+  return 'other';
+}
+
+function graphPage() {
+  const nodes = [];
+  const edges = [];
+  const seen = new Set();
+  const inbound = new Map();
+  const addEdge = (from, to, kind) => {
+    const key = [from, to].sort().join(' ') + kind;
+    if (seen.has(key)) return;
+    seen.add(key);
+    edges.push({ s: from, t: to, k: kind });
+    inbound.set(to, (inbound.get(to) || 0) + 1);
+  };
+  for (const e of entries.values()) {
+    for (const t of bodyLinks.get(e.slug) || []) addEdge(e.slug, t, 'link');
+    for (const t of e.meta.related || []) if (t !== e.slug && !seen.has([e.slug, t].sort().join(' ') + 'link')) addEdge(e.slug, t, 'related');
+  }
+  const missing = new Set(edges.map((x) => x.t).filter((t) => !entries.has(t)));
+  for (const e of entries.values())
+    nodes.push({ id: e.slug, title: e.meta.title, summary: e.meta.summary, area: areaOf(e.meta.tags), demo: !!e.demo, in: inbound.get(e.slug) || 0 });
+  for (const m of missing) nodes.push({ id: m, title: displayName(m), missing: true, in: inbound.get(m) || 0 });
+
+  // Embedded as a JSON data block: not executed, so the CSP doesn't need to allow it,
+  // and the page never needs a network request. "<" is escaped so text can't close the tag.
+  const data = JSON.stringify({ base: BASE, nodes, edges, areas: AREAS.map(([k, label]) => [k, label]) }).replace(/</g, '\\u003c');
+
+  const list = [...entries.values()]
+    .sort((a, b) => a.meta.title.localeCompare(b.meta.title))
+    .map((e) => {
+      const out = [...new Set([...(bodyLinks.get(e.slug) || []), ...(e.meta.related || [])])].filter((t) => t !== e.slug);
+      return `<li id="list-${e.slug}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${out.length ? ` → ${out.map((t) => (entries.has(t) ? `<a href="${BASE}entries/${t}/">${esc(displayName(t))}</a>` : `<a class="missing" href="${BASE}wanted/#${t}">${esc(displayName(t))}</a>`)).join(', ')}` : ''}</li>`;
+    })
+    .join('');
+
+  const body = `
+<section class="graph-page">
+  <h1>Graph</h1>
+  <p class="lede">Every entry and every link between them: ${entries.size} entries, ${missing.size} wanted, ${edges.length} links. Solid lines are links in the text; dashed lines are “see also”. Bigger circles have more entries pointing at them.</p>
+  <div class="graph-controls">
+    <label><span class="sr-only">Find an entry</span><input type="search" id="graph-find" placeholder="Find an entry…" autocomplete="off" list="graph-titles"></label>
+    <datalist id="graph-titles">${nodes.filter((n) => !n.missing).map((n) => `<option value="${esc(n.title)}">`).join('')}</datalist>
+    <label><input type="checkbox" id="graph-missing" checked> Show entries not written yet</label>
+    <button type="button" id="graph-reset">Reset view</button>
+  </div>
+  <div class="graph-wrap">
+    <svg id="graph" role="img" aria-label="Network of encyclopedia entries and the links between them. The same information is listed below the graph."></svg>
+    <div id="graph-tip" class="graph-tip" hidden></div>
+    <ul class="graph-legend" id="graph-legend"></ul>
+  </div>
+  <p class="hint">Drag to move a node, scroll or pinch to zoom, drag the background to pan, click a node to open it. Colours are provisional subject areas guessed from tags until the <a href="${REPO_URL}/issues/60">category RFC</a> is settled.</p>
+  <script type="application/json" id="graph-data">${data}</script>
+  <noscript><p>The interactive graph needs JavaScript. The full list of links is below.</p></noscript>
+  <details class="graph-list"><summary>All links as a list</summary><ul>${list}</ul></details>
+</section>`;
+  return page({ title: 'Graph', description: 'A map of every entry and the links between them.', body, active: 'Graph', scripts: ['graph.js'] });
+}
+
 function indexPage() {
   const list = [...entries.values()].sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'en', { sensitivity: 'base' }));
   const groups = new Map();
@@ -636,10 +716,11 @@ for (const entry of entries.values()) {
 }
 write('index.html', indexPage());
 write('wanted/index.html', wantedPage());
+write('graph/index.html', graphPage());
 write('stats/index.html', statsPage(await prStats()));
 write('about/index.html', aboutPage());
 write('404.html', page({ title: 'Not found', body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
 write('.nojekyll', '');
-for (const f of ['style.css', 'site.js', 'favicon.svg']) cpSync(join(SITE, f), join(DIST, 'assets', f));
+for (const f of ['style.css', 'site.js', 'graph.js', 'favicon.svg']) cpSync(join(SITE, f), join(DIST, 'assets', f));
 
 console.log(`Built ${entries.size} entries into dist/ (base path ${BASE}).`);
