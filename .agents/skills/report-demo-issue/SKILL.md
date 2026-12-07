@@ -31,14 +31,14 @@ Requires the GitHub CLI (`gh`), authenticated. Repository: `yolo-hipster/Encyclo
 ## Body template
 
 ```markdown
-**Demo:** [entries/<slug>/demo.js](https://github.com/yolo-hipster/Encyclopedia-Automatica/blob/main/entries/<slug>/demo.js) · [live page](https://yolo-hipster.github.io/Encyclopedia-Automatica/entries/<slug>/)
+**Demo:** [entries/<slug>/<demo file>](https://github.com/yolo-hipster/Encyclopedia-Automatica/blob/main/entries/<slug>/<demo file>) · [live page](https://yolo-hipster.github.io/Encyclopedia-Automatica/entries/<slug>/)
 **Found by:** grade-demo, <tool/model>, YYYY-MM-DD · **Verdict:** <needs work | fail>
 
 ### Problems
 1. **<criterion>:** <what's wrong>.
    **To reproduce:** <steps in the live page>.
    **Expected:** <correct behaviour, with source or calculation for science problems>.
-   **Suggested fix:** <what to change in demo.js>.
+   **Suggested fix:** <what to change in the demo file>.
 
 ### Scores
 <grade table>

@@ -16,7 +16,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { Marked } from 'marked';
 import YAML from 'yaml';
-import { KINDS, LANGS, isSafeHref } from './lib/rules.mjs';
+import { KINDS, LANGS, isSafeHref, placedDemos } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
 import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
 import { loadPaths } from './lib/paths.mjs';
@@ -201,10 +201,15 @@ async function openRFCs() {
 const redLinks = new Map(); // slug -> Set of entries linking to it
 const bodyLinks = new Map(); // slug -> Set of slugs its English text links to (for the graph)
 
-function renderMarkdown(md, { slug, trackLinks = false } = {}) {
+function renderMarkdown(md, { slug, trackLinks = false, demos = null } = {}) {
   const marked = new Marked({ gfm: true, breaks: false });
   marked.use({
     renderer: {
+      // ```demo\n<name>\n``` places one of the entry's demos here.
+      code({ text, lang }) {
+        if (lang?.trim() !== 'demo') return false;
+        return demos?.get(text.trim()) || '';
+      },
       html({ text }) {
         return esc(text);
       },
@@ -256,21 +261,24 @@ const DEMO_HOOK =
   "r();new ResizeObserver(r).observe(document.documentElement)});";
 const DEMO_CSS = readFileSync(join(SITE, 'demo.css'), 'utf8');
 
-function demoFrame(entry) {
+// One demo, in its own sandboxed frame. `d` is one of entry.demos (defaults to the first).
+function demoFrame(entry, d = entry.demos[0]) {
   const srcdoc =
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
     `<style>${DEMO_CSS}</style></head><body><canvas id="demo" width="720" height="400"></canvas><div id="controls"></div>` +
-    `<script>${DEMO_HOOK}</script><script>${entry.demo}</script></body></html>`;
-  const title = entry.meta.demo?.title || `${entry.meta.title}: interactive demo`;
+    `<script>${DEMO_HOOK}</script><script>${d.code}</script></body></html>`;
+  const title = d.title || (d.name === 'main' ? `${entry.meta.title}: interactive demo` : titleCase(d.name));
   return {
-    hashes: [sha256(DEMO_HOOK), sha256(entry.demo)],
+    hashes: [sha256(DEMO_HOOK), sha256(d.code)],
     html:
-      `<figure class="demo">` +
+      `<figure class="demo" id="demo-${esc(d.name)}">` +
       `<iframe class="demo-frame" title="${esc(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc(srcdoc)}"></iframe>` +
-      `<figcaption><strong>${esc(title)}</strong>${entry.meta.demo?.description ? ` — ${esc(entry.meta.demo.description)}` : ''}</figcaption>` +
+      `<figcaption><strong>${esc(title)}</strong>${d.description ? ` — ${esc(d.description)}` : ''}</figcaption>` +
       `</figure>`,
   };
 }
+const demoBadge = (e) =>
+  e.demos?.length ? ` <span class="badge" title="Has ${e.demos.length > 1 ? `${e.demos.length} interactive demos` : 'an interactive demo'}">▶ ${e.demos.length > 1 ? `${e.demos.length} demos` : 'demo'}</span>` : '';
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -435,7 +443,14 @@ function entryPage(entry, lang = null) {
   const { slug, meta } = entry;
   const md = lang ? entry.translations[lang] : entry.body;
   const hist = history.perEntry.get(slug);
-  const demo = entry.demo ? demoFrame(entry) : null;
+  // Each demo goes where the text places it; the first one otherwise goes at the top,
+  // and any other unplaced ones in "More demos" after the text.
+  const frames = entry.demos.map((d) => ({ d, ...demoFrame(entry, d) }));
+  const placed = new Set(placedDemos(md));
+  const topDemo = frames[0] && !placed.has(frames[0].d.name) ? frames[0].html : '';
+  const unplaced = frames.slice(1).filter((f) => !placed.has(f.d.name));
+  const moreDemos = unplaced.length ? `<section class="more-demos"><h2>More demos</h2>${unplaced.map((f) => f.html).join('')}</section>` : '';
+  const demoHashes = [...new Set(frames.flatMap((f) => f.hashes))];
 
   const langLinks = Object.keys(entry.translations).length
     ? `<p class="langs">${[
@@ -477,10 +492,11 @@ function entryPage(entry, lang = null) {
   <h1>${esc(meta.title)}</h1>
   <p class="lede">${esc(meta.summary)}</p>
   ${langLinks}
-  ${demo ? demo.html : noDemo}
+  ${frames.length ? topDemo : noDemo}
   ${pathPills(slug)}
   ${infobox(entry)}
-  <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang })}</div>
+  <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang, demos: new Map(frames.map((f) => [f.d.name, f.html])) })}</div>
+  ${moreDemos}
   ${pathNav(slug)}
   ${sources}
   ${related}
@@ -516,7 +532,7 @@ function entryPage(entry, lang = null) {
     title: meta.title,
     description: lang ? `${LANGS[lang]} · ${meta.summary}` : meta.summary,
     body,
-    hashes: demo ? demo.hashes : [],
+    hashes: demoHashes,
     lang: lang || 'en',
     path,
     type: 'article',
@@ -797,9 +813,11 @@ function mainPage(rfcs) {
   const previously = [1, 2, 3].map((i) => pick(pool, -i)).filter((e, i, a) => e && e !== featured && a.indexOf(e) === i);
 
   // Today's demo: a different entry from the featured one.
-  const demoPool = demos.filter((e) => e !== featured);
-  const demoEntry = pick(demoPool, 5);
-  const demo = demoEntry ? demoFrame(demoEntry) : null;
+  // Today's demo: any demo of any entry other than the featured one.
+  const allDemos = all.flatMap((e) => e.demos.map((d) => ({ e, d })));
+  const todays = pick(allDemos.filter((x) => x.e !== featured), 5);
+  const demoEntry = todays?.e;
+  const demo = todays ? demoFrame(todays.e, todays.d) : null;
 
   // Did you know: five hooks, rotating daily, never the featured entry.
   const hooks = all.filter((e) => e.meta.hook && e !== featured);
@@ -830,7 +848,7 @@ function mainPage(rfcs) {
   const welcome = `
 <section class="mp-welcome">
   <h1><span class="mp-hello">Welcome to ${NAME},</span> <span class="mp-tagline">an encyclopedia on autopilot. Mostly.</span></h1>
-  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(demos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, and more every day.</p>
+  <p class="mp-count"><a href="${BASE}all/">${plural(all.length, 'entry', 'entries')}</a> · ${plural(allDemos.length, 'interactive demo')} · ${plural(translations, 'translation')} · ${plural(history.people.size, 'contributor')}, and more every day.</p>
   <nav class="mp-portals" aria-label="Subjects">${areas.map(([k, a]) => `<a href="#subject-${k}">${esc(a.label)}</a>`).join('')}</nav>
   <div class="mp-search" role="search">
     <label for="mp-find" class="sr-only">Find an entry</label>
@@ -869,7 +887,7 @@ function mainPage(rfcs) {
   <h2 id="mp-demo-h">Today's demo: <a href="${entryHref(demoEntry.slug)}">${esc(demoEntry.meta.title)}</a></h2>
   <div class="mp-body">
     ${demo.html}
-    <p class="mp-foot"><a href="${entryHref(demoEntry.slug)}">Read the entry</a> · ${plural(demos.length, 'demo')} so far · <a href="${BASE}wanted/">${plural(all.length - demos.length, 'entry', 'entries')} still need one</a></p>
+    <p class="mp-foot"><a href="${entryHref(demoEntry.slug)}${todays.d.name === 'main' ? '' : `#demo-${esc(todays.d.name)}`}">Read the entry</a> · ${plural(allDemos.length, 'demo')} so far · <a href="${BASE}wanted/">${plural(all.length - demos.length, 'entry', 'entries')} still need one</a></p>
   </div>
 </section>`
     : '';
@@ -1093,7 +1111,7 @@ function pathPage(path) {
     .map((st, i) => {
       const e = entries.get(st.entry);
       const head = e
-        ? `<h2><a href="${BASE}entries/${st.entry}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<span class="read-mark" aria-label="read" hidden>✓ read</span></h2>`
+        ? `<h2><a href="${BASE}entries/${st.entry}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${demoBadge(e)}<span class="read-mark" aria-label="read" hidden>✓ read</span></h2>`
         : `<h2><span class="missing-title">${esc(stepTitle(st.entry))}</span> <span class="kind-label">Not written yet</span></h2>`;
       const extra = e
         ? `<p class="step-summary">${esc(e.meta.summary)}</p>`
@@ -1161,7 +1179,7 @@ ${[...groups.entries()]
   <ul class="entries">${es
     .map(
       (e) =>
-        `<li data-filter="${esc(`${e.meta.title} ${e.meta.summary} ${(e.meta.tags || []).join(' ')} ${e.meta.kind || ''} ${kindLabel(e.meta)}`.toLowerCase())}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<p>${esc(e.meta.summary)}</p></li>`,
+        `<li data-filter="${esc(`${e.meta.title} ${e.meta.summary} ${(e.meta.tags || []).join(' ')} ${e.meta.kind || ''} ${kindLabel(e.meta)}`.toLowerCase())}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${demoBadge(e)}<p>${esc(e.meta.summary)}</p></li>`,
     )
     .join('')}</ul>
 </section>`,

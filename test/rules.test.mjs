@@ -180,3 +180,32 @@ test('learning paths', () => {
   bad({ ...ok, author: 'me' });
   bad([]);
 });
+
+import { demoHeader, demoName, isAllowedEntryFile, placedDemos } from '../scripts/lib/rules.mjs';
+
+test('extra demos: file names, headers, placement', () => {
+  assert.ok(isAllowedEntryFile('demo.js'));
+  assert.ok(isAllowedEntryFile('demo-bloch-sphere.js'));
+  for (const bad of ['demo-.js', 'demo-Bloch.js', 'demo_2.js', 'demos.js', 'demo-a--b.js', 'demo-x.mjs']) assert.ok(!isAllowedEntryFile(bad), bad);
+  assert.equal(demoName('demo.js'), 'main');
+  assert.equal(demoName('demo-bloch-sphere.js'), 'bloch-sphere');
+  assert.deepEqual(demoHeader('// @title Bloch sphere\n// @description Drag it.\nconst x = 1;'), { title: 'Bloch sphere', description: 'Drag it.' });
+  assert.deepEqual(demoHeader('const x = 1;\n// @title too late? no, still in the first lines'), { title: 'too late? no, still in the first lines' });
+  assert.equal(validateDemo('// @title <b>x</b>\nlet a;', 'demo-x.js').length, 1);
+  assert.deepEqual(placedDemos('text\n\n```demo\nbloch-sphere\n```\n\nmore\n```js\ncode\n```'), ['bloch-sphere']);
+  const md = 'A'.repeat(220) + '\n\n```demo\nbloch\n```\n';
+  assert.deepEqual(validateMarkdown(md, { fileName: 'x/index.md', demoNames: ['main', 'bloch'] }), []);
+  assert.equal(validateMarkdown(md, { fileName: 'x/index.md', demoNames: ['main'] }).length, 1);
+  assert.equal(validateMarkdown(md + md.slice(220), { fileName: 'x/index.md', demoNames: ['main', 'bloch'] }).length, 1); // placed twice
+  // Adding an extra demo to an existing entry is still the content lane.
+  assert.deepEqual(classifyPR([add('entries/qubit/demo-bloch-sphere.js')]), { lane: 'content', slug: 'qubit' });
+});
+
+test('a copied extra demo is caught, within an entry too', () => {
+  const demo = readFileSync(new URL('../entries/gradient-descent/demo.js', import.meta.url), 'utf8');
+  const e = (slug, demos) => ({ slug, body: `${slug} `.repeat(60), translations: {}, demos: demos.map(([file, code]) => ({ file, code })) });
+  const across = findDuplicates([e('gradient-descent', [['demo.js', demo]]), e('qubit', [['demo-bloch.js', demo]])], new Set(['qubit/demo-bloch.js']));
+  assert.deepEqual(across.map((d) => [d.file, d.of]), [['qubit/demo-bloch.js', 'gradient-descent/demo.js']]);
+  const within = findDuplicates([e('qubit', [['demo.js', demo], ['demo-again.js', demo]])], new Set(['qubit/demo-again.js']));
+  assert.deepEqual(within.map((d) => [d.file, d.of]), [['qubit/demo-again.js', 'qubit/demo.js']]);
+});

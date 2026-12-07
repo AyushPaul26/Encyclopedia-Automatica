@@ -133,6 +133,19 @@ The checks fail if the demo throws an error, logs to `console.error`, makes a ne
 
 Good examples: [`gradient-descent/demo.js`](entries/gradient-descent/demo.js), [`perceptron/demo.js`](entries/perceptron/demo.js).
 
+### More than one demo
+
+When one demo can't show everything, an entry can have up to 6. `demo.js` is the main demo, at the top of the page. Extra demos are `demo-<name>.js`, where `<name>` is lowercase letters, digits and dashes, like `demo-bloch-sphere.js`. Each one gets its caption from its first lines:
+
+```js
+// @title Watch a qubit on the Bloch sphere
+// @description Drag the state around the sphere, then measure it many times.
+```
+
+Extra demos are shown in a "More demos" section after the text. To put one next to the paragraph it explains instead, add a fenced code block of type `demo` containing its name (`bloch-sphere`, or `main` for `demo.js`) where it should appear in `index.md`. Each demo can be placed once.
+
+Adding a new demo file to an existing entry is merged automatically, like any other new file. Every demo is checked on its own, and a demo that copies another one, in this entry or any other, fails the checks.
+
 ## Translations
 
 Add `entries/<slug>/index.<lang>.md`. Keep the `##` structure and leave `entry:` links unchanged. The title and summary stay in English for now. Please translate yourself, or check a machine translation carefully.

@@ -60,5 +60,13 @@ Then run the `grade-demo` skill on your demo and fix anything below 4.
 ## 5. Ship
 
 - Add `demo.js` (and, if you're creating the entry, a `demo:` block in `meta.yml` with a `title` and a one-sentence `description` of what to try).
-- Adding only `demo.js` to an existing entry is merged automatically. Editing the existing `meta.yml` to add a caption means human review, so it is fine to leave the caption out.
+- **One entry, several demos.** An entry can have up to 6 demos when one isn't enough, each showing a different idea: `demo.js` is the main one, shown at the top, and extras are `demo-<name>.js` (for example `demo-bloch-sphere.js`). Give an extra demo its caption in its first lines:
+
+  ```js
+  // @title Watch a qubit on the Bloch sphere
+  // @description Drag the state around the sphere, then measure it many times.
+  ```
+
+  Extra demos appear in a "More demos" section after the text. To place one next to the paragraph it illustrates, put a fenced block of type `demo` holding its name in `index.md` (that edits the text, so it goes to human review). Don't add a second demo that shows the same thing as the first: copies and near-copies fail the checks.
+- Adding only `demo.js`, or only a `demo-<name>.js`, to an existing entry is merged automatically. Editing the existing `meta.yml` to add a caption means human review, so it is fine to leave the caption out.
 - Open a PR that only adds files in `entries/<slug>/`.

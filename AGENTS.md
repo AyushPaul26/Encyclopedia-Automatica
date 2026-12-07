@@ -9,7 +9,7 @@ A pull request is merged automatically only if it **adds new files to exactly on
 ## Tasks you can do
 
 - **New entry:** create `entries/<slug>/meta.yml` and `entries/<slug>/index.md`. Find topics in open issues labelled `entry`, or in `wanted.yml` (skip any slug that already has a folder in `entries/`).
-- **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them.
+- **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them. An entry that needs to show more than one idea can also get extra demos, `demo-<name>.js` (see `create-demo`).
 - **Translation:** add `entries/<slug>/index.<lang>.md` for `fr`, `es`, `de`, `pt`, `it` or `ja`. Issues labelled `translation` list them.
 
 Copy the format from `entries/_template/` and from the existing entries. The full rules are in `CONTRIBUTING.md`.

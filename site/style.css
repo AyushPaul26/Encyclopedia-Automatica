@@ -320,3 +320,4 @@ main:has(.mainpage) { max-width: 72rem; }
 .read-mark { font: 600 0.72rem var(--sans); color: #2e7d4f; }
 .step:target .step-body { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .mp-paths { --hue: #1c7a82; }
+.more-demos { clear: both; }

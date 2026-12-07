@@ -2,9 +2,10 @@
 // Load one entry's demo in headless Chromium, exercise its controls, and report evidence.
 //
 //   npm run build
-//   node .agents/skills/grade-demo/probe.mjs <slug> [outDir]
+//   node .agents/skills/grade-demo/probe.mjs <slug> [outDir] [--demo=<name>]
 //
-// Writes screenshots to outDir (default ./demo-probe/<slug>/) and prints a JSON report:
+// --demo picks one of the entry's demos: `main` for demo.js (the default), `<name>` for
+// demo-<name>.js. Writes screenshots to outDir (default ./demo-probe/<slug>/ or <slug>-<name>/) and prints a JSON report:
 // console errors, blocked requests, frame rate, whether the canvas is blank or animated,
 // and what each control did. Set CHROME_PATH to use an installed Chrome.
 
@@ -13,13 +14,15 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
-const slug = process.argv[2];
-if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug || '')) {
-  console.error('usage: probe.mjs <slug> [outDir]');
+const argv = process.argv.slice(2);
+const demoArg = (argv.find((a) => a.startsWith('--demo=')) || '').slice(7) || null;
+const [slug, outArg] = argv.filter((a) => !a.startsWith('--'));
+if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug || '') || (demoArg && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(demoArg))) {
+  console.error('usage: probe.mjs <slug> [outDir] [--demo=<name>]');
   process.exit(2);
 }
 const DIST = resolve('dist');
-const OUT = resolve(process.argv[3] || join('demo-probe', slug));
+const OUT = resolve(outArg || join('demo-probe', demoArg && demoArg !== 'main' ? `${slug}-${demoArg}` : slug));
 if (!existsSync(join(DIST, 'entries', slug, 'index.html'))) {
   console.error(`dist/entries/${slug}/ not found. Run "npm run build" first.`);
   process.exit(2);
@@ -47,9 +50,9 @@ async function probeAt(width, label) {
   page.on('requestfailed', (r) => !r.url().startsWith(origin) && report.blockedRequests.push(r.url()));
   await page.goto(`${origin}/entries/${slug}/`, { waitUntil: 'load', timeout: 15000 });
   await page.waitForTimeout(1500);
-  const frameEl = await page.$('iframe.demo-frame');
+  const frameEl = await page.$(demoArg ? `#demo-${demoArg} iframe.demo-frame` : 'iframe.demo-frame');
   if (!frameEl) {
-    report.errors.push(`[${label}] no demo iframe on the page`);
+    report.errors.push(`[${label}] no ${demoArg ? `"${demoArg}" ` : ''}demo iframe on the page`);
     await page.close();
     return null;
   }

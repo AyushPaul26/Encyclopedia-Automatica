@@ -7,15 +7,17 @@
 
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 import { ROOT, listSlugs } from './lib/entries.mjs';
+import { isDemo } from './lib/rules.mjs';
 
 const DIST = join(ROOT, 'dist');
 const args = process.argv.slice(2);
 
-let slugs = listSlugs().filter((s) => existsSync(join(ROOT, 'entries', s, 'demo.js')));
+const demoCount = (s) => readdirSync(join(ROOT, 'entries', s)).filter(isDemo).length;
+let slugs = listSlugs().filter((s) => demoCount(s) > 0);
 if (args[0] === '--changed') {
   const out = execFileSync('git', ['diff', '--name-only', '--no-renames', `${args[1]}...HEAD`], { encoding: 'utf8' });
   const changed = new Set(out.split('\n').map((f) => /^entries\/([^/]+)\//.exec(f)?.[1]).filter(Boolean));
@@ -56,15 +58,18 @@ for (const slug of slugs) {
   try {
     await page.goto(url, { waitUntil: 'load', timeout: 15000 });
     await page.waitForTimeout(2500);
-    const frame = page.frames().find((f) => f !== page.mainFrame());
-    if (!frame) errors.push('demo iframe did not load');
-    else {
+    // Every demo of the entry is on its page, each in its own frame.
+    const frames = page.frames().filter((f) => f !== page.mainFrame());
+    const expected = demoCount(slug);
+    if (frames.length !== expected) errors.push(`expected ${expected} demo frame${expected === 1 ? '' : 's'}, found ${frames.length}`);
+    for (const frame of frames) {
+      const name = (await frame.frameElement().then((el) => el.evaluate((n) => n.closest('figure')?.id || n.title)).catch(() => '')) || 'demo';
       const ok = await Promise.race([
         frame.evaluate(() => !!document.getElementById('demo')),
         new Promise((r) => setTimeout(() => r('timeout'), 5000)),
       ]);
-      if (ok === 'timeout') errors.push('demo is unresponsive (busy loop?)');
-      else if (!ok) errors.push('demo removed the #demo canvas');
+      if (ok === 'timeout') errors.push(`${name}: unresponsive (busy loop?)`);
+      else if (!ok) errors.push(`${name}: removed the #demo canvas`);
     }
     if (page.url() !== url) errors.push(`page navigated away to ${page.url()}`);
   } catch (e) {
