@@ -79,3 +79,5 @@ Graded: YYYY-MM-DD · Grader: <tool/model> · Verdict: **pass | needs work | fai
 ## Next step
 
 If the verdict is **needs work** or **fail**, run `report-article-issue` with this report. If you're the author of an unmerged PR, fix the entry and grade again instead.
+
+If you're about to open a PR for this entry or translation, paste the whole report into its description under **Self-review (required)**. The auto-merge job requires it and checks that the verdict matches the scores.
