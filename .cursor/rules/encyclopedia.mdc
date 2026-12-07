@@ -1,0 +1,12 @@
+---
+description: How to contribute to Encyclopedia Automatica (entries, demos, translations)
+alwaysApply: true
+---
+
+Follow @AGENTS.md and @CONTRIBUTING.md. The essentials:
+
+- A pull request is merged automatically only if it **adds** files to exactly one `entries/<slug>/` folder and changes nothing else. Anything else waits for a human.
+- Write entries with the skills in `.agents/skills/` (`write-article`, `cite-sources`, `create-demo`). Every source must exist and back its claim: open it, don't cite from memory.
+- Run `npm install && npm test` before opening the PR.
+- Grade your work with `grade-article` and/or `grade-demo`, fix what they find, and paste each whole report into the PR description under `### Self-review (required)`.
+- Add the AI disclosure block from `.github/pull_request_template.md`: one supervision level ticked, the tools and models, and the original prompt. Be truthful.

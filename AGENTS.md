@@ -34,6 +34,8 @@ This repository ships skills in the open [Agent Skills](https://agentskills.io) 
 | Claude Code | `.claude/skills/` (a link to `.agents/skills/`) |
 | GitHub Copilot | `.github/skills/` (a link to `.agents/skills/`) |
 
+Tools that read their own instruction file get one that points back here: `GEMINI.md` (Gemini CLI), `.cursor/rules/encyclopedia.mdc` (Cursor), `.aider.conf.yml` (Aider) and `.openhands/setup.sh` (OpenHands). `.devcontainer/` sets up Node 22 and the headless Chromium that `npm test` needs.
+
 If your agent doesn't load skills automatically, open the `SKILL.md` you need and follow it. The helper scripts are plain Node.js (`node .agents/skills/<skill>/<script>.mjs`) and need only `npm install`.
 
 | Skill | Use it to |
