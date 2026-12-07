@@ -12,12 +12,13 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Marked } from 'marked';
 import YAML from 'yaml';
 import { LANGS, isSafeHref } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
+import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
 
 const DIST = join(ROOT, 'dist');
 const SITE = join(ROOT, 'site');
@@ -327,6 +328,7 @@ function entryPage(entry, lang = null) {
 
   const body = `
 <article class="entry">
+  ${entryTabs(slug, 'article')}
   <p class="kicker"><a href="${BASE}">Index</a> › ${esc(meta.title[0].toUpperCase())}</p>
   <h1>${esc(meta.title)}</h1>
   <p class="lede">${esc(meta.summary)}</p>
@@ -336,10 +338,158 @@ function entryPage(entry, lang = null) {
   ${sources}
   ${related}
   ${tags}
-  <p class="provenance">${prov}<a href="${REPO_URL}/commits/main/entries/${slug}">History</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
+  <p class="provenance">${prov}<a href="${BASE}entries/${slug}/history/">History</a> · <a href="${BASE}entries/${slug}/blame/index.md/">Who wrote what</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
 </article>`;
 
   return page({ title: meta.title, description: meta.summary, body, hashes: demo ? demo.hashes : [], lang: lang || 'en' });
+}
+
+
+// ---------------------------------------------------------------------------
+// History, diff and blame pages (built from git; skipped when there is no history)
+// ---------------------------------------------------------------------------
+
+const GIT = hasGit(ROOT);
+const fmtDate = (iso) => new Date(iso).toISOString().slice(0, 10);
+const fmtTime = (iso) => new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+const who = (c) =>
+  c.login
+    ? `<a href="https://github.com/${esc(c.login)}" rel="nofollow ugc noopener noreferrer">${esc(c.author)}</a>`
+    : esc(c.author || 'unknown');
+const prLink = (c) => (c.pr ? ` <a href="${REPO_URL}/pull/${c.pr}">#${c.pr}</a>` : '');
+const subjectText = (c) => esc(String(c.subject || c.summary || '').replace(/\s*\(#\d+\)\s*$/, ''));
+
+function entryTabs(slug, active) {
+  if (!GIT) return '';
+  const tab = (key, href, label) =>
+    key === active ? `<strong aria-current="page">${label}</strong>` : `<a href="${BASE}entries/${slug}/${href}">${label}</a>`;
+  return `<nav class="entry-tabs" aria-label="Entry views">${tab('article', '', 'Article')}${tab('history', 'history/', 'History')}${tab('blame', 'blame/index.md/', 'Blame')}</nav>`;
+}
+
+function historyPage(entry, commits) {
+  const { slug, meta } = entry;
+  const rows = commits
+    .map((c, i) => {
+      const prev = commits[i + 1];
+      const files = c.files.map((f) => esc(f.path.replace(`entries/${slug}/`, ''))).join(', ');
+      return `<tr>
+  <td class="rev-links"><a href="${BASE}entries/${slug}/diff/${c.short}/">diff</a> · <a href="${REPO_URL}/tree/${c.sha}/entries/${slug}" rel="nofollow">source</a></td>
+  <td class="rev-date"><time datetime="${esc(c.date)}">${esc(fmtTime(c.date))}</time></td>
+  <td class="rev-author">${who(c)}</td>
+  <td class="rev-size"><span class="plus">+${c.added}</span> <span class="minus">−${c.deleted}</span></td>
+  <td class="rev-summary">${subjectText(c)}${prLink(c)}<br><span class="hint">${files}${i === commits.length - 1 ? ' · created the entry' : ''}</span></td>
+</tr>`;
+    })
+    .join('\n');
+  const authors = new Set(commits.map((c) => c.login || c.author));
+  const body = `
+<article class="entry">
+  ${entryTabs(slug, 'history')}
+  <p class="kicker"><a href="${BASE}entries/${slug}/">${esc(meta.title)}</a> › History</p>
+  <h1>Revision history</h1>
+  <p class="lede">Every change to <code>entries/${slug}/</code>, newest first: ${commits.length} revision${commits.length === 1 ? '' : 's'} by ${authors.size} author${authors.size === 1 ? '' : 's'}. Each revision is a git commit; most are pull requests merged by the robot.</p>
+  <div class="table-scroll"><table class="history">
+    <thead><tr><th>Compare</th><th>Date</th><th>Author</th><th>Lines</th><th>Change</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <p class="hint">“diff” shows what that revision changed; “source” opens the files as they were right after it, on GitHub. Author names come from git and are not verified.</p>
+</article>`;
+  return page({ title: `History of ${meta.title}`, description: `Revision history of the ${meta.title} entry.`, body });
+}
+
+function diffPage(entry, commit, index, commits) {
+  const { slug, meta } = entry;
+  const { files, truncated } = commitDiff(commit.sha, slug, ROOT);
+  const newer = commits[index - 1], older = commits[index + 1];
+  const nav = `<p class="rev-nav">${older ? `<a href="${BASE}entries/${slug}/diff/${older.short}/">← Older revision</a>` : '<span class="hint">First revision</span>'} · <a href="${BASE}entries/${slug}/history/">All revisions</a> · ${newer ? `<a href="${BASE}entries/${slug}/diff/${newer.short}/">Newer revision →</a>` : '<span class="hint">Latest revision</span>'}</p>`;
+  const fileBlocks = files
+    .map((f) => {
+      const name = esc(f.path.replace(`entries/${slug}/`, ''));
+      if (f.binary) return `<section class="diff-file"><h2>${name} <small>${f.status}</small></h2><p class="hint">Binary file (image), not shown.</p></section>`;
+      const hunks = f.hunks
+        .map(
+          (h) =>
+            `<tbody class="hunk"><tr class="hunk-header"><td colspan="3">${esc(h.header)}</td></tr>${h.lines
+              .map(
+                (l) =>
+                  `<tr class="${l.kind === '+' ? 'add' : l.kind === '-' ? 'del' : 'ctx'}"><td class="ln">${l.old ?? ''}</td><td class="ln">${l.new ?? ''}</td><td class="code"><span class="mark">${l.kind === ' ' ? '' : l.kind === '-' ? '−' : '+'}</span>${esc(l.text)}</td></tr>`,
+              )
+              .join('')}</tbody>`,
+        )
+        .join('');
+      return `<section class="diff-file"><h2>${name} <small>${f.status}</small></h2><div class="table-scroll"><table class="diff">${hunks}</table></div></section>`;
+    })
+    .join('\n');
+  const body = `
+<article class="entry">
+  ${entryTabs(slug, 'history')}
+  <p class="kicker"><a href="${BASE}entries/${slug}/">${esc(meta.title)}</a> › <a href="${BASE}entries/${slug}/history/">History</a> › ${esc(commit.short)}</p>
+  <h1>Revision ${esc(commit.short)}</h1>
+  <p class="lede">${subjectText(commit)}${prLink(commit)}</p>
+  <p class="rev-meta">${who(commit)} · <time datetime="${esc(commit.date)}">${esc(fmtTime(commit.date))}</time> · <span class="plus">+${commit.added}</span> <span class="minus">−${commit.deleted}</span> · <a href="${REPO_URL}/commit/${commit.sha}" rel="nofollow">commit on GitHub</a></p>
+  ${nav}
+  ${fileBlocks || '<p class="hint">No text changes in this entry.</p>'}
+  ${truncated ? '<p class="hint">This diff is very long and was cut off. See the full commit on GitHub.</p>' : ''}
+  ${nav}
+</article>`;
+  return page({ title: `${meta.title}: revision ${commit.short}`, description: `Changes made to ${meta.title} in revision ${commit.short}.`, body });
+}
+
+function blamePage(entry, file, files, commitsBySha) {
+  const { slug, meta } = entry;
+  const b = blame(`entries/${slug}/${file}`, ROOT);
+  if (!b) return null;
+  const times = [...b.commits.values()].map((c) => c.time || 0);
+  const oldest = Math.min(...times), newest = Math.max(...times);
+  const age = (t) => (newest === oldest ? 0 : Math.round(((newest - t) / (newest - oldest)) * 4)); // 0 = newest .. 4 = oldest
+  const fileTabs = files
+    .map((f) => (f === file ? `<strong>${esc(f)}</strong>` : `<a href="${BASE}entries/${slug}/blame/${encodeURIComponent(f)}/">${esc(f)}</a>`))
+    .join(' · ');
+  // Group consecutive lines from the same commit into one block, like `git blame` UIs do.
+  const rows = [];
+  let i = 0;
+  while (i < b.lines.length) {
+    let j = i;
+    while (j + 1 < b.lines.length && b.lines[j + 1].sha === b.lines[i].sha) j++;
+    const c = b.commits.get(b.lines[i].sha) || {};
+    const short = c.short || b.lines[i].sha.slice(0, 7);
+    const known = commitsBySha.has(b.lines[i].sha);
+    const date = c.time ? new Date(c.time * 1000).toISOString().slice(0, 10) : '';
+    for (let k = i; k <= j; k++) {
+      const l = b.lines[k];
+      const gutter =
+        k === i
+          ? `<td class="who age-${age(c.time || 0)}" rowspan="${j - i + 1}"><a href="${BASE}entries/${slug}/${known ? `diff/${short}/` : 'history/'}" title="${esc(String(c.summary || ''))}">${esc(short)}</a> ${who(c)}<br><span class="hint">${esc(date)}${c.pr ? ` · <a href="${REPO_URL}/pull/${c.pr}">#${c.pr}</a>` : ''}</span></td>`
+          : '';
+      rows.push(`<tr${k === i ? ' class="block-start"' : ''}>${gutter}<td class="ln">${l.n}</td><td class="code">${esc(l.text) || '&#8203;'}</td></tr>`);
+    }
+    i = j + 1;
+  }
+  const authors = new Set([...b.commits.values()].map((c) => c.login || c.author));
+  const body = `
+<article class="entry wide">
+  ${entryTabs(slug, 'blame')}
+  <p class="kicker"><a href="${BASE}entries/${slug}/">${esc(meta.title)}</a> › Blame</p>
+  <h1>Who wrote what</h1>
+  <p class="lede">Each line of <code>entries/${slug}/${esc(file)}</code> with the revision that last changed it: ${b.lines.length} lines from ${b.commits.size} revision${b.commits.size === 1 ? '' : 's'} by ${authors.size} author${authors.size === 1 ? '' : 's'}. Darker means more recent.</p>
+  <p class="file-tabs">${fileTabs}</p>
+  <div class="table-scroll"><table class="blame"><tbody>${rows.join('\n')}</tbody></table></div>
+</article>`;
+  return page({ title: `Blame: ${meta.title} (${file})`, description: `Line-by-line authorship of ${file} in the ${meta.title} entry.`, body });
+}
+
+function writeHistory(entry) {
+  if (!GIT) return;
+  const commits = entryCommits(entry.slug, ROOT);
+  if (!commits.length) return; // not committed yet (local build)
+  write(`entries/${entry.slug}/history/index.html`, historyPage(entry, commits));
+  commits.forEach((c, i) => write(`entries/${entry.slug}/diff/${c.short}/index.html`, diffPage(entry, c, i, commits)));
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
+  const files = blameableFiles(readdirSync(join(ROOT, 'entries', entry.slug)));
+  for (const f of files) {
+    const html = blamePage(entry, f, files, bySha);
+    if (html) write(`entries/${entry.slug}/blame/${f}/index.html`, html);
+  }
 }
 
 function indexPage() {
@@ -482,6 +632,7 @@ for (const entry of entries.values()) {
   write(`entries/${entry.slug}/index.html`, entryPage(entry));
   for (const lang of Object.keys(entry.translations)) write(`entries/${entry.slug}/${lang}/index.html`, entryPage(entry, lang));
   for (const img of entry.images) cpSync(join(ROOT, 'entries', entry.slug, img), join(DIST, 'entries', entry.slug, img));
+  writeHistory(entry);
 }
 write('index.html', indexPage());
 write('wanted/index.html', wantedPage());

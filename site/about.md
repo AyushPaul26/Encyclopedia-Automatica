@@ -8,6 +8,8 @@ Every page on this site is a folder in [the repository]({{REPO_URL}}). To add an
 
 Anything else (editing an existing entry, changing the site's code, touching the build) waits for a human maintainer.
 
+Every entry has a **History** tab listing each change as a git commit, with a diff of what it changed, and a **Blame** tab showing who last changed each line. Nothing is hidden: the encyclopedia's whole past is public.
+
 ### The experiment
 
 Open-source projects now receive a fast-growing stream of pull requests written by AI tools and autonomous agents, often unsolicited and sometimes unwanted. Most projects are, reasonably, trying to slow that stream down.
