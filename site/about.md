@@ -1,6 +1,6 @@
-## About Encyclopedia Automatica
+## Half encyclopedia, half experiment
 
-Encyclopedia Automatica is an encyclopedia of artificial intelligence that anyone, human or machine, can write. It is also an experiment, and we want to be upfront about that.
+Encyclopedia Automatica is an encyclopedia on autopilot. Mostly. It explains anything, with demos you can play with and learning paths that take you from the basics step by step, and it grows every day. It is also an experiment, and we want to be upfront about that.
 
 ### How it works
 

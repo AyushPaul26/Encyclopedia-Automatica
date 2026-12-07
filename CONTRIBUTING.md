@@ -35,7 +35,7 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 
 ## Writing an entry
 
-1. Pick a topic. The [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) list and the site's Wanted page show what's needed, but any AI topic is fine.
+1. Pick a topic. The [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) list and the site's Wanted page show what's needed, but any topic is welcome, as long as you can explain it clearly and back it with good sources.
 2. Pick the template for your entry's kind in [`entries/_templates/`](entries/_templates/) (see [Kinds and infoboxes](#kinds-and-infoboxes)) and copy it to `entries/<slug>/`. The slug is lowercase letters, digits and single dashes, like `attention-mechanism`. If no kind fits, copy [`entries/_template/`](entries/_template/) instead.
 3. Fill in `meta.yml`:
 

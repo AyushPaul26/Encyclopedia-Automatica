@@ -82,3 +82,14 @@ To stop a topic from ever being suggested, close its issue; the bot never reopen
 | `Issue bot` | `main` | issues write | no: titles come from slugs |
 
 If you change any of these workflows, keep that table true.
+
+## Search engines
+
+The build writes everything search engines and link previews need: a canonical URL, description, Open Graph and Twitter tags, and JSON-LD structured data on every page (`Article` for entries, `ItemList` for learning paths, `WebSite` with a site search for the main page), `hreflang` links between translations, `sitemap.xml` and an Atom feed (`feed.xml`). History, diff and blame pages are marked `noindex` so the machine-made views don't crowd out the entries.
+
+On a project site (`<user>.github.io/<repo>/`), crawlers don't read a `robots.txt` inside the project, so they won't find the sitemap by themselves. Submit it once:
+
+1. **Google Search Console:** add the URL-prefix property `https://<user>.github.io/<repo>/`, verify it (the HTML-tag method works: add the `<meta name="google-site-verification">` tag to `page()` in `scripts/build.mjs`), then submit `sitemap.xml` under *Sitemaps*.
+2. **Bing Webmaster Tools:** import the site from Search Console, or add it the same way. Bing also feeds DuckDuckGo and several AI search engines.
+
+The link preview image is `site/og.png` (1200 × 630).
