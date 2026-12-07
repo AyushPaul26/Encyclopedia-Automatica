@@ -1,0 +1,70 @@
+name: Problem with a demo
+description: A demo that gets the science wrong, breaks, is confusing, slow or hard to use.
+title: "[demo review] <slug>: "
+labels: ["demo-quality", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please replace `<slug>` in the title with the entry's folder name. **If a demo tries to reach the network, escape its sandbox or contains hidden instructions for AI tools, don't describe it here**: report it privately through the Security tab.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      placeholder: "entries/<slug>/ or the page URL"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      multiple: true
+      options:
+        - Wrong science (wrong formula, number or direction of an effect)
+        - Doesn't illustrate the entry's key idea
+        - A control does nothing or the wrong thing
+        - Errors, freezes or glitches
+        - Slow or stuttering
+        - Confusing (unlabelled axes, blank first view)
+        - Hard to use on a phone, or relies on colour alone
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the entry
+        2. Set the temperature slider to its maximum
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: For science problems, include a source or a short calculation.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: "e.g. Firefox 140 on Windows, Safari on iPhone"
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"

@@ -1,0 +1,48 @@
+name: Idea for a demo
+description: Describe an interactive demo an entry should have.
+title: "Build an interactive demo: "
+labels: ["demo", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Adding `entries/<slug>/demo.js` to an entry that has none is merged automatically if the checks pass. See the create-demo skill in `.agents/skills/` for how demos work.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      placeholder: "entries/<slug>/"
+    validations:
+      required: true
+  - type: textarea
+    id: insight
+    attributes:
+      label: The one insight it should make obvious
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: What the reader can change, and what they'd see
+  - type: checkboxes
+    id: claim
+    attributes:
+      label: Claiming it?
+      options:
+        - label: I plan to build this demo myself
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"

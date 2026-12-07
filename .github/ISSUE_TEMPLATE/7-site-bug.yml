@@ -1,0 +1,46 @@
+name: Site or tooling bug
+description: Something wrong with the website, the build, CI, the bots or the skills (not a single entry's content).
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problems** (sandbox escapes, workflow exploits, ways to get something merged that shouldn't be) go to the Security tab, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: "page URL, workflow run link, or file"
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"

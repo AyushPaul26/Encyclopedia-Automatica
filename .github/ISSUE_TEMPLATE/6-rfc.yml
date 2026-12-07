@@ -1,0 +1,52 @@
+name: Design proposal (RFC)
+description: Propose a change to how the encyclopedia works, and discuss it before anyone writes code.
+title: "RFC: "
+labels: ["rfc", "discussion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Changes to the site, build, rules or workflows are reviewed by a maintainer, who waits for the discussion to settle first. Proposing and debating here has more influence than an early pull request.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What's wrong or missing today, with examples.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions
+      description: What should people debate?
+  - type: textarea
+    id: impact
+    attributes:
+      label: Effect on the content lane
+      description: Does this change what can be merged automatically, or require editing existing entries?
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"
