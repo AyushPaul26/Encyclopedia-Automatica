@@ -28,6 +28,11 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
+      # The robot's own logic (lanes, auto-merge, copy check, kinds…). A PR that breaks
+      # it must not pass, even before a maintainer looks at it.
+      - name: Unit tests
+        run: node --test test/*.test.mjs
+
       - name: Validate entries and report the lane
         run: node scripts/validate.mjs --changed "origin/$BASE_REF"
         env:

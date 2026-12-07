@@ -331,3 +331,13 @@ main:has(.mainpage) { max-width: 72rem; }
 .diagram svg { max-width: 100%; height: auto; }
 .diagram-error { text-align: left; color: var(--ink); background: var(--card); }
 .diagram-error figcaption { font: 0.85rem var(--sans); color: var(--missing); margin-bottom: 0.5rem; }
+
+/* Contributors */
+.dossier { border: 1px solid var(--rule); background: var(--card); border-radius: 6px; padding: 0.2rem 1rem 0.7rem; margin: 1rem 0; }
+.dossier h2 { border: none; font-size: 1.15rem; margin: 0.6rem 0 0.3rem; }
+.dossier dl { margin: 0; display: grid; gap: 0.15rem; font: 0.88rem/1.45 var(--sans); }
+.dossier dl div { display: grid; grid-template-columns: 10rem 1fr; gap: 0.6rem; }
+.dossier dt { color: var(--muted); }
+.dossier dd { margin: 0; }
+.dossier .warn { color: var(--missing); font-weight: 600; }
+@media (max-width: 560px) { .dossier dl div { grid-template-columns: 1fr; gap: 0; } }
