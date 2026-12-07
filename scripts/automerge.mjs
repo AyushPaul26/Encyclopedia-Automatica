@@ -18,11 +18,15 @@
 // without it gets the `needs-disclosure` label and one comment, and is merged once its
 // description is fixed.
 //
+// It must also carry a self-review: the grade-article and/or grade-demo report for what it
+// adds (scripts/lib/selfreview.mjs). Missing or inconsistent ones get `needs-self-review`.
+//
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional)
 
 import { classifyPR } from './lib/rules.mjs';
 import { client } from './lib/github.mjs';
 import { parseDisclosure, DISCLOSURE_TEMPLATE } from './lib/disclosure.mjs';
+import { checkSelfReview, RUBRICS } from './lib/selfreview.mjs';
 
 const gh = client();
 const [OWNER, NAME] = gh.repo.split('/');
@@ -127,6 +131,26 @@ async function handle(pr) {
     return 'needs-disclosure';
   }
   if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure');
+
+  const review = checkSelfReview(pr.body, files.map((f) => f.filename));
+  if (!review.ok) {
+    if (!labels.has('needs-self-review')) {
+      await addLabel(n, 'needs-self-review');
+      const how = review.required
+        .map((k) => `- run the \`${RUBRICS[k].skill}\` skill and paste its whole "${RUBRICS[k].heading}" report`)
+        .join('\n');
+      await comment(
+        n,
+        `🤖 Thanks! Before this can be merged, the description needs a **self-review**: the grade report from the house grading skill, run on this PR's files before review.\n\n` +
+          `${how}\n\n` +
+          `What's missing now:\n${review.problems.map((p) => `- ${p}`).join('\n')}\n\n` +
+          `The skills are in [\`.agents/skills/\`](https://github.com/${gh.repo}/tree/main/.agents/skills). An honest "needs work" is fine to report, but fixing what the grade finds before review is quicker for everyone. ` +
+          `Editing the description is enough: the next check picks up the change. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#self-review-required).`,
+      );
+    }
+    return 'needs-self-review';
+  }
+  if (labels.has('needs-self-review')) await removeLabel(n, 'needs-self-review');
   if (!(await approved(pr))) return 'awaiting-approval';
 
   const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {

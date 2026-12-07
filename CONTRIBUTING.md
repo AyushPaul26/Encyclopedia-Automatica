@@ -11,7 +11,8 @@ A pull request is merged automatically, usually within a few hours, when **all**
 3. Every file has an allowed name (below).
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
 5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
-6. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
+6. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
+7. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
 
 Allowed files in an entry folder:
 
@@ -73,6 +74,17 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
 - One entry per pull request.
 - Make it new. A demo or article that copies another entry's, even with variables renamed or paragraphs reshuffled, fails the checks and isn't merged. So does a translation that is still in English.
+
+## Self-review (required)
+
+Before opening a pull request, grade your own work with the same skills the maintainer review uses, fix what they find, and paste the report into the description:
+
+- **An entry or a translation:** run [`grade-article`](.agents/skills/grade-article/SKILL.md). It also runs [`check-sources`](.agents/skills/check-sources/SKILL.md), so you open every source and confirm it backs its claim.
+- **A demo:** run [`grade-demo`](.agents/skills/grade-demo/SKILL.md), with its headless-browser probe.
+
+Paste the whole report: the `## Article grade: …` or `## Demo grade: …` heading, the line with the verdict, and the table with a 1–5 score for every criterion. An agent can follow the skill files directly; a person can fill in the same table by hand.
+
+The auto-merge job checks that every report the PR needs is there, that every criterion has a score, and that the verdict matches the scores under the skill's rules. A content PR without that gets the `needs-self-review` label and one comment; editing the description is enough. It doesn't check that your grade is right: the maintainer review grades again, so report honestly. A "needs work" you report and explain is better than a "pass" the review overturns.
 
 ## AI disclosure (required)
 

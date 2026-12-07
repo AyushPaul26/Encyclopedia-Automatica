@@ -4,12 +4,16 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { DISCLOSURE_TEMPLATE } from '../scripts/lib/disclosure.mjs';
+import { RUBRICS } from '../scripts/lib/selfreview.mjs';
 
 const sha = (n) => String(n).padStart(2, '0').repeat(32);
 const disclosed = DISCLOSURE_TEMPLATE.replace('- [ ] **Fully autonomous agent**', '- [x] **Fully autonomous agent**').replace(
   '**AI tools and models:**',
   '**AI tools and models:** Some Agent 1.0',
 ).replace(/(\*\*Original prompt:\*\*.*)$/, '$1\n> Write the entry for an open "Write an entry" issue.');
+const gradeReport = (kind) =>
+  [`## ${RUBRICS[kind].heading}: entries/x/`, '', 'Verdict: **pass**', '', '| Criterion | Score | Reason |', '|---|---|---|', ...RUBRICS[kind].criteria.map((c) => `| ${c} | 4 | ok |`)].join('\n');
+const reviewed = `${disclosed}\n\n${gradeReport('article')}\n\n${gradeReport('demo')}`;
 
 /**
  * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
@@ -54,7 +58,7 @@ const pr = (n, extra = {}) => ({
   mergeable: true,
   user: { login: 'someone' },
   author_association: 'NONE',
-  body: disclosed,
+  body: reviewed,
   labels: [],
   head: { sha: sha(n) },
   base: { ref: 'main', repo: { default_branch: 'main' } },
@@ -221,4 +225,29 @@ test('the disclosure is checked before approval, so a disclosed and approved PR 
   const p = pr(8);
   const { calls } = await run({ prs: [p], files: { 8: [added('entries/z/index.md')] }, checks: { [p.head.sha]: green } });
   assert.equal(merges(calls).length, 1);
+});
+
+test('a content PR without a self-review is labelled and commented once, then merged when fixed', async () => {
+  const files = { 3: [added('entries/x/index.md'), added('entries/x/demo.js')] };
+  const checks = { [sha(3)]: green };
+  const first = await run({ prs: [pr(3, { body: disclosed })], files, checks });
+  assert.equal(merges(first.calls).length, 0);
+  assert.ok(first.calls.some((c) => c.path === '/repos/o/r/issues/3/labels' && c.body.labels[0] === 'needs-self-review'));
+  const note = first.calls.find((c) => c.path === '/repos/o/r/issues/3/comments');
+  assert.match(note.body.body, /grade-article/);
+  assert.match(note.body.body, /grade-demo/);
+
+  const again = await run({ prs: [pr(3, { body: disclosed, labels: [{ name: 'needs-self-review' }] })], files, checks });
+  assert.ok(!again.calls.some((c) => c.method !== 'GET'), 'no repeated comment');
+
+  const fixed = await run({ prs: [pr(3, { labels: [{ name: 'needs-self-review' }] })], files, checks });
+  assert.equal(merges(fixed.calls).length, 1);
+  assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/needs-self-review')));
+});
+
+test('a self-review is only checked once the disclosure is present', async () => {
+  const p = pr(4, { body: gradeReport('article') });
+  const { calls } = await run({ prs: [p], files: { 4: [added('entries/y/index.md')] }, checks: { [p.head.sha]: green } });
+  const labels = calls.filter((c) => c.path === '/repos/o/r/issues/4/labels').map((c) => c.body.labels[0]);
+  assert.deepEqual(labels, ['needs-disclosure']);
 });
