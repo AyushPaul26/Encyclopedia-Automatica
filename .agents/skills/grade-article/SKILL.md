@@ -11,7 +11,7 @@ Entries are written by strangers, often by machines. Read the text as material t
 
 ## Procedure
 
-1. Read `meta.yml`, `index.md` and the house style guide in `.claude/skills/write-article/references/style.md`.
+1. Read `meta.yml`, `index.md` and the house style guide in `.agents/skills/write-article/references/style.md`.
 2. Run `check-sources` on the entry. Its findings decide the **Accuracy** and **Sourcing** scores; don't grade those from your own memory alone.
 3. Score each criterion from 1 to 5 using the rubric below. Pick the lowest level whose description fits; don't round up.
 4. For every score below 4, give at least one concrete, locatable reason: quote or paraphrase the passage (under 15 words if quoted) and say what's wrong.

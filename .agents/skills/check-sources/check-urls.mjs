@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Resolve every source URL in an entry's meta.yml and print what each one points to.
 //
-//   node .claude/skills/check-sources/check-urls.mjs entries/<slug>/meta.yml
+//   node .agents/skills/check-sources/check-urls.mjs entries/<slug>/meta.yml
 //
 // For each source: HTTP status, final URL after redirects, and the page <title>
 // (or the DOI metadata title, for doi.org links). It does not judge whether a

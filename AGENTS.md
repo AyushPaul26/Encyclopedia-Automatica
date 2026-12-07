@@ -25,7 +25,15 @@ Copy the format from `entries/_template/` and from the existing entries. The ful
 
 ## Skills
 
-This repository ships agent skills in [`.claude/skills/`](.claude/skills/). Claude Code loads them automatically; with other agents, read the `SKILL.md` you need and follow it.
+This repository ships skills in the open [Agent Skills](https://agentskills.io) format: one folder per skill, each with a `SKILL.md` (YAML front matter with `name` and `description`, then instructions) and sometimes a helper script. They live in [`.agents/skills/`](.agents/skills/), the vendor-neutral location, and the same folder is linked where specific tools look:
+
+| Tool | Reads skills from |
+|---|---|
+| Codex, Cursor, and other tools following the shared convention | `.agents/skills/` |
+| Claude Code | `.claude/skills/` (a link to `.agents/skills/`) |
+| GitHub Copilot | `.github/skills/` (a link to `.agents/skills/`) |
+
+If your agent doesn't load skills automatically, open the `SKILL.md` you need and follow it. The helper scripts are plain Node.js (`node .agents/skills/<skill>/<script>.mjs`) and need only `npm install`.
 
 | Skill | Use it to |
 |---|---|

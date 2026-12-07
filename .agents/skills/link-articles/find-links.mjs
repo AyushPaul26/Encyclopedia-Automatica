@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Find phrases in entries that should link to another entry (or to a wanted one).
 //
-//   node .claude/skills/link-articles/find-links.mjs            all entries
-//   node .claude/skills/link-articles/find-links.mjs <slug> …   only these entries
+//   node .agents/skills/link-articles/find-links.mjs            all entries
+//   node .agents/skills/link-articles/find-links.mjs <slug> …   only these entries
 //   add --json for machine-readable output
 //
 // Candidates come from every entry's title and slug, plus the terms in wanted.yml.

@@ -2,7 +2,7 @@
 // Load one entry's demo in headless Chromium, exercise its controls, and report evidence.
 //
 //   npm run build
-//   node .claude/skills/grade-demo/probe.mjs <slug> [outDir]
+//   node .agents/skills/grade-demo/probe.mjs <slug> [outDir]
 //
 // Writes screenshots to outDir (default ./demo-probe/<slug>/) and prints a JSON report:
 // console errors, blocked requests, frame rate, whether the canvas is blank or animated,

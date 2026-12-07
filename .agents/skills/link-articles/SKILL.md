@@ -10,9 +10,9 @@ Good links turn a pile of entries into an encyclopedia. Every entry should link 
 ## 1. Find candidates
 
 ```sh
-node .claude/skills/link-articles/find-links.mjs            # every entry
-node .claude/skills/link-articles/find-links.mjs softmax    # one or more entries
-node .claude/skills/link-articles/find-links.mjs --json     # machine-readable
+node .agents/skills/link-articles/find-links.mjs            # every entry
+node .agents/skills/link-articles/find-links.mjs softmax    # one or more entries
+node .agents/skills/link-articles/find-links.mjs --json     # machine-readable
 ```
 
 It matches every entry title and slug, plus every term in `wanted.yml`, against the text of each entry, and reports the first unlinked mention. It skips code, headings, existing links and the entry's own name, and prefers longer phrases ("stochastic gradient descent" over "gradient descent").
