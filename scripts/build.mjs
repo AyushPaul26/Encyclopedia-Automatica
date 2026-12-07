@@ -16,7 +16,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { Marked } from 'marked';
 import YAML from 'yaml';
-import { LANGS, isSafeHref } from './lib/rules.mjs';
+import { KINDS, LANGS, isSafeHref } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
 import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
 
@@ -314,6 +314,29 @@ ${body}
 // Pages
 // ---------------------------------------------------------------------------
 
+// The infobox beside an entry: its kind, then whichever of that kind's fields it fills in.
+const PROBLEM_HEADINGS = { open: 'Open problem', proved: 'Theorem', disproved: 'Disproved conjecture', 'partly solved': 'Problem', independent: 'Independent statement' };
+const kindLabel = (meta) => (meta.kind === 'problem' && PROBLEM_HEADINGS[meta.infobox?.status]) || KINDS[meta.kind]?.label || '';
+function infobox(entry) {
+  const { meta } = entry;
+  const kind = KINDS[meta.kind];
+  if (!kind) return '';
+  const box = meta.infobox || {};
+  const rows = Object.entries(kind.fields)
+    .filter(([k]) => box[k] !== undefined && box[k] !== '')
+    .map(([k, label]) => {
+      const v = String(box[k]);
+      const value = k === 'status' ? `<span class="status status-${esc(v.replace(/\s+/g, '-'))}">${esc(v[0].toUpperCase() + v.slice(1))}</span>` : esc(v);
+      return `<tr><th scope="row">${esc(label)}</th><td>${value}</td></tr>`;
+    })
+    .join('');
+  return `<aside class="infobox kind-${esc(meta.kind)}" aria-label="${esc(meta.title)}: key facts">
+    <p class="infobox-kind"><a href="${REPO_URL}/tree/main/entries/_templates/${esc(meta.kind)}" title="${esc(kind.description)}">${esc(kindLabel(meta))}</a></p>
+    <p class="infobox-title">${esc(meta.title)}</p>
+    ${rows ? `<table>${rows}</table>` : ''}
+  </aside>`;
+}
+
 function entryPage(entry, lang = null) {
   const { slug, meta } = entry;
   const md = lang ? entry.translations[lang] : entry.body;
@@ -361,6 +384,7 @@ function entryPage(entry, lang = null) {
   <p class="lede">${esc(meta.summary)}</p>
   ${langLinks}
   ${demo ? demo.html : noDemo}
+  ${infobox(entry)}
   <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang })}</div>
   ${sources}
   ${related}
@@ -847,7 +871,7 @@ ${[...groups.entries()]
   <ul class="entries">${es
     .map(
       (e) =>
-        `<li data-filter="${esc(`${e.meta.title} ${e.meta.summary} ${(e.meta.tags || []).join(' ')}`.toLowerCase())}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<p>${esc(e.meta.summary)}</p></li>`,
+        `<li data-filter="${esc(`${e.meta.title} ${e.meta.summary} ${(e.meta.tags || []).join(' ')} ${e.meta.kind || ''} ${kindLabel(e.meta)}`.toLowerCase())}"><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<p>${esc(e.meta.summary)}</p></li>`,
     )
     .join('')}</ul>
 </section>`,

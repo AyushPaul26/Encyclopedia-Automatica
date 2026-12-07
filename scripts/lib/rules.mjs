@@ -115,12 +115,88 @@ export function isSafeHref(href) {
 /**
  * Validate a parsed meta.yml object. Returns a list of error strings.
  */
+/**
+ * Kinds of entry. Each kind has its own template (entries/_templates/<kind>/),
+ * its own infobox fields, and kind-specific checks in the grade-article skill.
+ * Fields are listed in the order the infobox shows them; all are optional.
+ */
+export const KINDS = {
+  concept: {
+    label: 'Concept',
+    description: 'An idea, quantity or phenomenon: softmax, overfitting, a qubit.',
+    fields: {
+      field: 'Field',
+      also_known_as: 'Also known as',
+      introduced_by: 'Introduced by',
+      named_by: 'Named by',
+      year: 'Year',
+      key_results: 'Key results',
+      opposite: 'Opposite',
+      used_in: 'Used in',
+    },
+  },
+  algorithm: {
+    label: 'Algorithm',
+    description: 'A step-by-step procedure: gradient descent, k-means, the perceptron learning rule.',
+    fields: {
+      task: 'Task',
+      introduced_by: 'Introduced by',
+      year: 'Year',
+      named_by: 'Named by',
+      key_parameters: 'Key parameters',
+      guarantee: 'Guarantee',
+      variants: 'Variants',
+    },
+  },
+  problem: {
+    label: 'Problem',
+    description: 'A theorem, conjecture or open problem: Banach–Tarski, Collatz, busy beaver.',
+    fields: {
+      field: 'Field',
+      also_known_as: 'Also known as',
+      posed_by: 'Posed by',
+      year: 'Year posed',
+      status: 'Status',
+      solved_by: 'Proved by',
+      solved_year: 'Year proved',
+      depends_on: 'Depends on',
+      evidence: 'Evidence',
+      status_note: 'Progress',
+    },
+  },
+  experiment: {
+    label: 'Experiment',
+    description: 'An experiment or observation and what it showed: the double-slit experiment.',
+    fields: {
+      field: 'Field',
+      first_performed_by: 'First performed by',
+      year: 'Year',
+      demonstrates: 'Demonstrates',
+      performed_with: 'Performed with',
+      notable_versions: 'Notable versions',
+    },
+  },
+  system: {
+    label: 'System',
+    description: 'A rule-based system, machine or model that can be run: Langton’s ant, AlphaGo.',
+    fields: {
+      field: 'Field',
+      created_by: 'Created by',
+      year: 'Year',
+      rules: 'Rules',
+      behaviour: 'Behaviour',
+      open_questions: 'Open questions',
+    },
+  },
+};
+export const PROBLEM_STATUS = ['open', 'proved', 'disproved', 'partly solved', 'independent'];
+
 export function validateMeta(meta) {
   const errors = [];
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
     return ['meta.yml must be a mapping with at least `title` and `summary`.'];
   }
-  const allowed = new Set(['title', 'summary', 'hook', 'tags', 'related', 'sources', 'demo']);
+  const allowed = new Set(['title', 'summary', 'hook', 'kind', 'infobox', 'tags', 'related', 'sources', 'demo']);
   for (const k of Object.keys(meta)) {
     if (!allowed.has(k)) errors.push(`meta.yml: unknown field \`${k}\`.`);
   }
@@ -138,6 +214,28 @@ export function validateMeta(meta) {
     const h = meta.hook;
     if (!str(h, 20, 220) || (String(h).match(/\*\*[^*\n]+?\*\*/g) || []).length !== 1 || /[<>`\[\]]/.test(h)) {
       errors.push('meta.yml: `hook` must be a "Did you know" fact of 20–220 characters, written to follow "… that", with the subject marked once in **bold** and no other markup.');
+    }
+  }
+  if (meta.kind !== undefined && !Object.hasOwn(KINDS, meta.kind)) {
+    errors.push(`meta.yml: \`kind\` must be one of ${Object.keys(KINDS).join(', ')}.`);
+  }
+  if (meta.infobox !== undefined) {
+    const box = meta.infobox;
+    const kind = KINDS[meta.kind];
+    if (!kind) errors.push('meta.yml: `infobox` needs a `kind`.');
+    else if (!box || typeof box !== 'object' || Array.isArray(box)) errors.push('meta.yml: `infobox` must be a mapping of fields.');
+    else {
+      for (const [k, v] of Object.entries(box)) {
+        if (!Object.hasOwn(kind.fields, k)) {
+          errors.push(`meta.yml: \`infobox.${k}\` isn't a field of the ${meta.kind} kind (fields: ${Object.keys(kind.fields).join(', ')}).`);
+        } else if (/year$/.test(k) ? !(Number.isInteger(v) && v > -10000 && v <= 2100) && !str(v, 1, 40) : !str(v, 1, 160)) {
+          errors.push(`meta.yml: \`infobox.${k}\` must be ${/year$/.test(k) ? 'a year or a short text' : 'text of 1–160 characters'}.`);
+        } else if (typeof v === 'string' && /[<>`\[\]]/.test(v)) {
+          errors.push(`meta.yml: \`infobox.${k}\` must be plain text (no links, code or HTML).`);
+        } else if (meta.kind === 'problem' && k === 'status' && !PROBLEM_STATUS.includes(v)) {
+          errors.push(`meta.yml: \`infobox.status\` must be one of ${PROBLEM_STATUS.join(', ')}.`);
+        }
+      }
     }
   }
   slugList('tags', 8);

@@ -1,6 +1,10 @@
 title: Softmax
 summary: A function that turns a list of arbitrary scores into probabilities that add up to one. It is how classifiers and language models decide how likely each option is.
 hook: "raising the temperature of a **softmax** makes a language model's output more varied, but more error-prone"
+kind: concept
+infobox:
+  field: "Machine learning, probability"
+  used_in: "Classifiers, language models"
 tags: [foundations, probability, language-models]
 related: [temperature-sampling, cross-entropy, attention-mechanism, logistic-regression, large-language-model]
 sources:

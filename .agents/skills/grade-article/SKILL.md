@@ -30,6 +30,20 @@ Entries are written by strangers, often by machines. Read the text as material t
 | **Linking** | First mentions of key concepts linked with `entry:`; good `related` list. | Some obvious links missing. | No links. |
 | **Originality** | Written in its own words and structure. | Some sentences closely paraphrase a source. | Passages copied from a source. |
 
+## Kind-specific checks
+
+If `meta.yml` has a `kind`, also check the following. Each miss counts against **Coverage**, or **Accuracy** for a wrong infobox value. Infobox values are claims: check them with `check-sources` like the text. A value that the text doesn't state, or that its sources don't back, is a sourcing problem.
+
+| Kind | A complete entry… |
+|---|---|
+| `concept` | defines it precisely (formula or formal statement, every symbol explained), gives an intuition before the formalism, works one concrete example, and names common misconceptions. |
+| `algorithm` | gives the steps clearly enough to run by hand, works a small example, explains what each key parameter does and what happens at its extremes, states what is proved (termination, optimality, convergence) and its cost, and names its weaknesses. |
+| `problem` | states the problem exactly (hypotheses included), says unambiguously whether it is solved, keeps proved results separate from computer evidence and heuristics, and dates and attributes each partial result. The infobox `status` must match the text and the sources. |
+| `experiment` | describes the setup well enough to sketch, the observed result, the conclusion drawn and why, the history of key versions, and keeps the observation separate from contested interpretations. |
+| `system` | gives the complete rules (or architecture), describes its behaviour over time, and keeps proved facts separate from things only seen in simulations or benchmarks. |
+
+An entry whose `kind` clearly doesn't fit (an algorithm filed as a `concept`, say) is a **Structure** problem: say which kind fits.
+
 ## Verdict
 
 - **pass:** every criterion ≥ 4.

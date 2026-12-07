@@ -1,6 +1,11 @@
 title: Qubit
 summary: The basic unit of quantum information. Unlike a bit, which is 0 or 1, a qubit can be in a blend of both until it is measured, and qubits can be linked in ways no ordinary bits can.
 hook: "every pure state of a single **qubit** corresponds to a point on the surface of a sphere"
+kind: concept
+infobox:
+  field: "Quantum information"
+  named_by: "Benjamin Schumacher"
+  year: 1995
 tags: [quantum-physics, quantum-computing, information]
 related: [quantum-superposition, quantum-entanglement, decoherence, double-slit-experiment, quantum-computer]
 sources:

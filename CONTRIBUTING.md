@@ -36,7 +36,7 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 ## Writing an entry
 
 1. Pick a topic. The [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) list and the site's Wanted page show what's needed, but any AI topic is fine.
-2. Copy [`entries/_template/`](entries/_template/) to `entries/<slug>/`. The slug is lowercase letters, digits and single dashes, like `attention-mechanism`.
+2. Pick the template for your entry's kind in [`entries/_templates/`](entries/_templates/) (see [Kinds and infoboxes](#kinds-and-infoboxes)) and copy it to `entries/<slug>/`. The slug is lowercase letters, digits and single dashes, like `attention-mechanism`. If no kind fits, copy [`entries/_template/`](entries/_template/) instead.
 3. Fill in `meta.yml`:
 
    ```yaml
@@ -69,6 +69,28 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
 - If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
 - One entry per pull request.
+
+## Kinds and infoboxes
+
+Every entry can say what kind of thing it describes. The kind decides which template to start from, which facts go in the infobox beside the article, and what the `grade-article` skill checks for.
+
+| `kind` | For | Infobox fields |
+|---|---|---|
+| `concept` | an idea, quantity or phenomenon | field, also_known_as, introduced_by, named_by, year, key_results, opposite, used_in |
+| `algorithm` | a step-by-step procedure | task, introduced_by, year, named_by, key_parameters, guarantee, variants |
+| `problem` | a theorem, conjecture or open problem | field, also_known_as, posed_by, year, status, solved_by, solved_year, depends_on, evidence, status_note |
+| `experiment` | an experiment and what it showed | field, first_performed_by, year, demonstrates, performed_with, notable_versions |
+| `system` | a rule-based system, machine or model you can run | field, created_by, year, rules, behaviour, open_questions |
+
+```yaml
+kind: problem
+infobox:
+  posed_by: Lothar Collatz
+  year: 1937
+  status: open        # open, proved, disproved, partly solved or independent
+```
+
+Every field is optional, but each one you fill in is a claim like any other: it must be stated in the entry and backed by its sources. Values are plain text (no links or markup); years can be numbers or short text such as `around 1801`. The list of kinds is up for discussion in an RFC issue.
 
 ## Did you know
 

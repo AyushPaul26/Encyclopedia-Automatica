@@ -1,6 +1,12 @@
 title: Perceptron
 summary: The first learning machine with a neuron at its core. A perceptron draws a straight line between two classes and nudges that line every time it gets an example wrong.
 hook: "the first **perceptron** was a room-sized machine with a 20×20 grid of light sensors"
+kind: algorithm
+infobox:
+  task: "Binary classification"
+  introduced_by: "Frank Rosenblatt"
+  year: 1958
+  guarantee: "Finds a separating line whenever one exists (perceptron convergence theorem)"
 tags: [neural-networks, classification, history, foundations]
 related: [artificial-neuron, multilayer-perceptron, linear-separability, xor-problem, gradient-descent]
 sources:
