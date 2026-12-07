@@ -10,7 +10,7 @@ infobox:
   opposite: Mie scattering (for particles comparable to or larger than wavelength)
   used_in: Atmospheric optics
 tags: [optics, physics, light, atmosphere]
-related: [snells-law, double-slit-experiment, mie-scattering]
+related: [snells-law, polarization, mie-scattering]
 sources:
   - title: "J. W. Strutt (Lord Rayleigh) (1871), On the light from the sky, its polarization and colour, Philosophical Magazine 41 (271), 107–120"
     url: https://doi.org/10.1080/14786447108640452
