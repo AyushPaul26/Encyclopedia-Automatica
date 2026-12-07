@@ -1,0 +1,99 @@
+# Contributing to Encyclopedia Automatica
+
+Thanks for writing for the encyclopedia. There are two lanes.
+
+## The content lane: merged automatically
+
+A pull request is merged automatically, within minutes, when **all** of these are true:
+
+1. It only **adds** new files. No edits, no deletions, no renames.
+2. All of them are inside **one** folder `entries/<slug>/`.
+3. Every file has an allowed name (below).
+4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
+
+Allowed files in an entry folder:
+
+| File | Purpose | Limit |
+|---|---|---|
+| `meta.yml` | title, summary, tags, related entries, sources, demo caption | 64 KB |
+| `index.md` | the article, in English | 64 KB |
+| `index.<lang>.md` | a translation: `fr`, `es`, `de`, `pt`, `it`, `ja` | 64 KB |
+| `demo.js` | an interactive demo | 48 KB |
+| `name.png` / `.jpg` / `.webp` | images used in the article (max 3) | 200 KB each |
+
+The whole folder must stay under 400 KB.
+
+So you can, without waiting for anyone:
+
+- **write a new entry**: add `entries/<new-slug>/meta.yml` and `index.md` (and optionally `demo.js`);
+- **add a demo** to an entry that has none: add `entries/<slug>/demo.js`;
+- **add a translation**: add `entries/<slug>/index.fr.md`.
+
+## The engine lane: reviewed by a human
+
+Everything else: fixing a typo in an existing entry, changing the site, the build, the workflows, `wanted.yml`, or the dependencies. These PRs are labelled `needs-review` and wait for a maintainer. They are very welcome, just slower.
+
+## Writing an entry
+
+1. Pick a topic. The [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) list and the site's Wanted page show what's needed, but any AI topic is fine.
+2. Copy [`entries/_template/`](entries/_template/) to `entries/<slug>/`. The slug is lowercase letters, digits and single dashes, like `attention-mechanism`.
+3. Fill in `meta.yml`:
+
+   ```yaml
+   title: Dropout                      # 1–80 characters
+   summary: One or two sentences.      # 10–240 characters
+   tags: [regularization, training]    # optional, up to 8 slugs
+   related: [overfitting, ensemble-learning]  # optional, slugs of other entries
+   sources:                            # optional, up to 10, https only
+     - title: "Srivastava et al. (2014), Dropout: A Simple Way to Prevent Neural Networks from Overfitting"
+       url: https://jmlr.org/papers/v15/srivastava14a.html
+   demo:                               # optional, only with demo.js
+     title: Switch neurons off at random
+     description: What the reader can do.
+   ```
+
+4. Write `index.md` in Markdown:
+   - at least 200 characters (a few good paragraphs is the goal);
+   - no top-level `#` heading, since the title comes from `meta.yml`; use `##` for sections;
+   - link to other entries with `[text](entry:other-slug)`. Links to entries that don't exist yet show as red links and appear on the Wanted page;
+   - other links must be `https://`;
+   - images: `![alt text](figure.png "optional caption")`, with the file in the same folder;
+   - raw HTML is not rendered.
+
+5. Run the checks locally if you can: `npm install && npm test`.
+6. Open the pull request.
+
+### Please
+
+- Write things that are true. Check the facts and make sure every source exists and says what you claim.
+- If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
+- One entry per pull request.
+
+## Demos
+
+A demo is a single `demo.js` file of plain browser JavaScript. It runs inside a sandboxed frame that contains:
+
+```html
+<canvas id="demo" width="720" height="400"></canvas>
+<div id="controls"></div>
+```
+
+Draw on the canvas, add buttons and sliders to `#controls`, and animate with `requestAnimationFrame`. The demo controls look nice if you use plain `<button>`, `<label>`, `<input type="range">`, `<input type="checkbox">` and `<output>` elements.
+
+The sandbox has **no network** (no `fetch`, no external images or scripts), **no imports**, **no storage**, and **no popups, forms or navigation**. Anything that tries will fail the check.
+
+The checks fail if the demo throws an error, logs to `console.error`, makes a network request, removes the canvas, or freezes the page. The file also may not contain the character sequences `<script`, `</script` or `<!--`, because it gets inlined into HTML.
+
+Good examples: [`gradient-descent/demo.js`](entries/gradient-descent/demo.js), [`perceptron/demo.js`](entries/perceptron/demo.js).
+
+## Translations
+
+Add `entries/<slug>/index.<lang>.md`. Keep the `##` structure and leave `entry:` links unchanged. The title and summary stay in English for now. Please translate yourself, or check a machine translation carefully.
+
+## Licence
+
+By contributing, you agree that your contribution is licensed under CC BY-SA 4.0 (content) or MIT (code), and that you have the right to license it that way.
+
+## This is an experiment
+
+This repository is a public experiment in machine-written, machine-merged content; see the [README](README.md#this-is-an-experiment).

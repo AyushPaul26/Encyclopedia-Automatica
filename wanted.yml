@@ -1,0 +1,120 @@
+# Terms the issue bot turns into "Write an entry" issues, a few at a time.
+# Each item is a term, or { term, slug } when the slug isn't obvious.
+# Changing this file is an engine-lane change (a maintainer merges it).
+
+- Activation Function
+- Adam Optimizer
+- Adversarial Example
+- AI Alignment
+- AI Winter
+- AlexNet
+- AlphaFold
+- AlphaGo
+- Artificial General Intelligence
+- Artificial Neuron
+- Autoencoder
+- Backpropagation
+- Batch Normalization
+- Bayesian Network
+- Beam Search
+- BERT
+- Bias-Variance Tradeoff
+- Byte-Pair Encoding
+- Chain-of-Thought Prompting
+- Chinese Room
+- Classification
+- Clustering
+- Constitutional AI
+- Context Window
+- Contrastive Learning
+- Convolutional Neural Network
+- Cross-Entropy
+- Cross-Validation
+- Curse of Dimensionality
+- Data Augmentation
+- Decision Tree
+- Deep Blue
+- Deep Learning
+- Diffusion Model
+- Dimensionality Reduction
+- Dropout
+- Eliza
+- Embedding
+- Emergent Abilities
+- Evolutionary Algorithm
+- Expert System
+- Explainable AI
+- Feature Engineering
+- Few-Shot Learning
+- Fine-Tuning
+- { term: "GAN (Generative Adversarial Network)", slug: generative-adversarial-network }
+- Genetic Algorithm
+- GPT
+- Gradient Boosting
+- Graph Neural Network
+- Hallucination
+- Hidden Markov Model
+- Hopfield Network
+- Hyperparameter
+- In-Context Learning
+- K-Means
+- K-Nearest Neighbors
+- Kernel Trick
+- Knowledge Distillation
+- Large Language Model
+- Latent Space
+- Layer Normalization
+- Learning Rate
+- Linear Regression
+- Linear Separability
+- Logistic Regression
+- Long Short-Term Memory
+- { term: "LoRA (Low-Rank Adaptation)", slug: lora }
+- Loss Function
+- Markov Decision Process
+- Minimax
+- Mixture of Experts
+- Monte Carlo Tree Search
+- Multilayer Perceptron
+- Naive Bayes
+- Neural Architecture Search
+- Neural Scaling Laws
+- Overfitting
+- Positional Encoding
+- Precision and Recall
+- Principal Component Analysis
+- Prompt Engineering
+- Prompt Injection
+- Q-Learning
+- Quantization
+- Random Forest
+- Recurrent Neural Network
+- Regularization
+- Reinforcement Learning
+- Reinforcement Learning from Human Feedback
+- ReLU
+- Residual Connection
+- Retrieval-Augmented Generation
+- Reward Hacking
+- Self-Attention
+- Self-Supervised Learning
+- Sigmoid Function
+- Softmax
+- Speculative Decoding
+- Stochastic Gradient Descent
+- Supervised Learning
+- Support Vector Machine
+- Temperature (Sampling)
+- Tokenization
+- Transfer Learning
+- Transformer
+- Turing Test
+- Underfitting
+- Universal Approximation Theorem
+- Unsupervised Learning
+- Vanishing Gradient Problem
+- Variational Autoencoder
+- Vision Transformer
+- Word2Vec
+- XOR Problem
+- Zero-Shot Learning
