@@ -7,6 +7,15 @@ K-means is one of the simplest and most widely used ways to find groups in data 
 3. **Update:** move each centre to the average position of the points assigned to it.
 4. Repeat steps 2 and 3 until nothing changes.
 
+```mermaid
+flowchart TD
+  S["Start: place k centres"] --> A["Assign each point to its nearest centre"]
+  A --> U["Move each centre to the mean of its points"]
+  U --> C{"Did anything change?"}
+  C -- yes --> A
+  C -- no --> D["Done: k clusters"]
+```
+
 Each round can only lower the total squared distance between points and their centres, and there are finitely many ways to assign the points, so the algorithm always stops. Step through it in the demo above.
 
 The method is usually credited to Stuart Lloyd, who described it at Bell Labs in 1957 for quantising signals, though his report wasn't published until 1982. James MacQueen gave it the name "k-means" in 1967.

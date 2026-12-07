@@ -20,6 +20,8 @@ import { KINDS, LANGS, isSafeHref, placedDemos } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
 import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
 import { loadPaths } from './lib/paths.mjs';
+import { mathExtensions, renderTexSafe } from './lib/math.mjs';
+import { findDiagrams, renderDiagrams } from './lib/diagrams.mjs';
 
 const DIST = join(ROOT, 'dist');
 const SITE = join(ROOT, 'site');
@@ -198,17 +200,37 @@ async function openRFCs() {
 // Markdown
 // ---------------------------------------------------------------------------
 
+// Diagrams are rendered once, up front, in a headless browser (see lib/diagrams.mjs).
+const ABOUT_MD = readFileSync(join(SITE, 'about.md'), 'utf8');
+const DIAGRAMS = await renderDiagrams([
+  ...[...entries.values()].flatMap((e) => [e.body, ...Object.values(e.translations)].flatMap(findDiagrams)),
+  ...findDiagrams(ABOUT_MD),
+]);
+const diagramProblems = []; // "where: error", reported at the end of the build
+
 const redLinks = new Map(); // slug -> Set of entries linking to it
 const bodyLinks = new Map(); // slug -> Set of slugs its English text links to (for the graph)
 
-function renderMarkdown(md, { slug, trackLinks = false, demos = null } = {}) {
+function renderMarkdown(md, { slug, trackLinks = false, demos = null, where = slug || 'page' } = {}) {
   const marked = new Marked({ gfm: true, breaks: false });
+  const state = { math: false };
+  marked.use({ extensions: mathExtensions(esc, state) });
   marked.use({
     renderer: {
-      // ```demo\n<name>\n``` places one of the entry's demos here.
       code({ text, lang }) {
-        if (lang?.trim() !== 'demo') return false;
-        return demos?.get(text.trim()) || '';
+        const kind = lang?.trim();
+        // ```demo\n<name>\n``` places one of the entry's demos here.
+        if (kind === 'demo') return demos?.get(text.trim()) || '';
+        // ```math is a displayed formula.
+        if (kind === 'math') return `<div class="math-display">${renderTexSafe(text.trim(), true, esc)}</div>\n`;
+        // ```mermaid is a diagram, already rendered to SVG.
+        if (kind === 'mermaid') {
+          const r = DIAGRAMS.get(text.trim()) || { error: 'not rendered' };
+          if (r.svg) return `<figure class="diagram">${r.svg}</figure>\n`;
+          diagramProblems.push(`${where}: ${r.error}`);
+          return `<figure class="diagram diagram-error"><figcaption>This diagram couldn't be drawn: ${esc(r.error)}</figcaption><pre><code>${esc(text)}</code></pre></figure>\n`;
+        }
+        return false;
       },
       html({ text }) {
         return esc(text);
@@ -390,7 +412,7 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '',
 <meta name="referrer" content="no-referrer">
 <title>${esc(pageTitle)}</title>
 ${head}
-<link rel="stylesheet" href="${BASE}assets/style.css">
+<link rel="stylesheet" href="${BASE}assets/style.css">${body.includes('class="katex') ? `\n<link rel="stylesheet" href="${BASE}assets/katex/katex.min.css">` : ''}
 <link rel="icon" href="${BASE}assets/favicon.svg" type="image/svg+xml">
 <script src="${BASE}assets/site.js" defer></script>
 ${scripts.map((f) => `<script src="${BASE}assets/${f}" defer></script>`).join('\n')}
@@ -495,7 +517,7 @@ function entryPage(entry, lang = null) {
   ${frames.length ? topDemo : noDemo}
   ${pathPills(slug)}
   ${infobox(entry)}
-  <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang, demos: new Map(frames.map((f) => [f.d.name, f.html])) })}</div>
+  <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang, demos: new Map(frames.map((f) => [f.d.name, f.html])), where: `entries/${slug}/index${lang ? `.${lang}` : ''}.md` })}</div>
   ${moreDemos}
   ${pathNav(slug)}
   ${sources}
@@ -1280,7 +1302,7 @@ ${outcomes}
 }
 
 function aboutPage() {
-  const md = readFileSync(join(SITE, 'about.md'), 'utf8')
+  const md = ABOUT_MD
     .replaceAll('{{REPO_URL}}', REPO_URL)
     .replaceAll('{{BASE}}', BASE);
   return page({ title: 'About', description: `How ${NAME} builds itself, mostly: where entries come from, how they are checked, how far to trust them, and why the whole thing is also an experiment.`, body: `<article class="entry"><div class="prose">${renderMarkdown(md)}</div></article>`, active: 'About', path: 'about/' });
@@ -1357,5 +1379,15 @@ ${feedEntries
 `,
 );
 for (const f of ['style.css', 'site.js', 'graph.js', 'favicon.svg', 'og.png']) cpSync(join(SITE, f), join(DIST, 'assets', f));
+// KaTeX's stylesheet and fonts, served from the site itself (the CSP allows no other origin).
+const KATEX = join(ROOT, 'node_modules', 'katex', 'dist');
+cpSync(join(KATEX, 'katex.min.css'), join(DIST, 'assets', 'katex', 'katex.min.css'));
+cpSync(join(KATEX, 'fonts'), join(DIST, 'assets', 'katex', 'fonts'), { recursive: true, filter: (f) => !/\.(ttf|woff)$/.test(f) });
+
+// A diagram that can't be drawn fails the build in CI, so a broken one is never merged.
+if (diagramProblems.length) {
+  console.warn(`Diagrams that couldn't be drawn:\n${[...new Set(diagramProblems)].map((p) => `  ${p}`).join('\n')}`);
+  if (process.env.CI) process.exit(1);
+}
 
 console.log(`Built ${entries.size} entries into dist/ (base path ${BASE}).`);

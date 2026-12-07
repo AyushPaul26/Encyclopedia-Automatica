@@ -14,6 +14,8 @@ import {
   validateMarkdown,
   validateMeta,
 } from './rules.mjs';
+import { checkMath } from './math.mjs';
+import { MAX_DIAGRAM, findDiagrams } from './diagrams.mjs';
 
 export const ROOT = new URL('../../', import.meta.url).pathname;
 export const ENTRIES_DIR = join(ROOT, 'entries');
@@ -90,6 +92,12 @@ export function loadEntry(slug) {
   errors.push(...validateMarkdown(body, { fileName: `${slug}/index.md`, imageNames: images, demoNames }));
   for (const [lang, md] of Object.entries(translations)) {
     errors.push(...validateMarkdown(md, { fileName: `${slug}/index.${lang}.md`, imageNames: images, demoNames }));
+  }
+
+  // Formulas must typeset; diagrams are rendered (and checked) by the build, in a browser.
+  for (const [file, md] of [['index.md', body], ...Object.entries(translations).map(([l, t]) => [`index.${l}.md`, t])]) {
+    errors.push(...checkMath(md, `${slug}/${file}`));
+    for (const d of findDiagrams(md)) if (d.length > MAX_DIAGRAM) errors.push(`${slug}/${file}: a diagram can be at most ${MAX_DIAGRAM} characters long.`);
   }
 
   // `demo` is the first demo's code, kept so "does this entry have a demo?" stays simple.

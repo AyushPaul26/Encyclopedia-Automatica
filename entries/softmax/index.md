@@ -2,11 +2,11 @@ A neural network that has to choose between several options, such as which digit
 
 ## How it works
 
-For scores `z₁ … zₙ`, softmax gives option `i` the probability
+For scores $z_1, \dots, z_n$, softmax gives option $i$ the probability
 
-```
-softmax(z)ᵢ = exp(zᵢ) / (exp(z₁) + … + exp(zₙ))
-```
+$$
+\operatorname{softmax}(z)_i = \frac{e^{z_i}}{e^{z_1} + e^{z_2} + \dots + e^{z_n}}
+$$
 
 Exponentiating makes every score positive, and dividing by the total makes them sum to one. Because the exponential grows so quickly, a score that is a few points ahead of the others ends up with most of the probability. That is where the name comes from: it is a smooth, "soft" version of picking the maximum.
 

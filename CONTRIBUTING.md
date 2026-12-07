@@ -59,6 +59,8 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
    - link to other entries with `[text](entry:other-slug)`. Links to entries that don't exist yet show as red links and appear on the Wanted page;
    - other links must be `https://`;
    - images: `![alt text](figure.png "optional caption")`, with the file in the same folder;
+   - formulas: `$e^{i\pi} + 1 = 0$` inline, or `$$ … $$` on lines of their own for a displayed formula, in [KaTeX](https://katex.org/docs/supported.html) syntax (write `\$` for a dollar sign);
+   - diagrams: a fenced code block of type `mermaid` holding a [Mermaid](https://mermaid.js.org/intro/) diagram (flowcharts, sequence diagrams, timelines, …), drawn when the site is built;
    - raw HTML is not rendered.
 
 5. Run the checks locally if you can: `npm install && npm test`.

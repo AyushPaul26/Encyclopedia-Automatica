@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "An encyclopedia of AI, written entirely through pull requests.",
+  "description": "An encyclopedia on autopilot. Mostly. Every page is a pull request.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "validate": "node scripts/validate.mjs",
@@ -16,10 +16,10 @@
     "node": ">=22"
   },
   "dependencies": {
+    "katex": "0.19.1",
     "marked": "18.4.0",
+    "mermaid": "12.4.1",
+    "playwright": "1.65.2",
     "yaml": "2.9.1"
-  },
-  "devDependencies": {
-    "playwright": "1.65.2"
   }
 }

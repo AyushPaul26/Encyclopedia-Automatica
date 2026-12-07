@@ -33,12 +33,15 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
 
+      # The build draws diagrams in headless Chromium, and the demo check runs in it.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Build the site
         run: node scripts/build.mjs
 
       - name: Load changed demos in a headless browser
         run: |
-          npx playwright install --with-deps chromium
           node scripts/check-demos.mjs --changed "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}

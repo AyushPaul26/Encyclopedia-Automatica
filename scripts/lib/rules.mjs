@@ -337,7 +337,8 @@ export function validateMarkdown(md, { fileName, imageNames = [], demoNames = nu
     }
   }
   // Raw HTML is escaped at build time; flag it so authors aren't surprised.
-  if (/<[a-zA-Z][^>]*>/.test(md.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, ''))) {
+  const withoutCodeOrMath = md.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/\$\$[\s\S]*?\$\$/g, '').replace(/\$[^$\n]+\$/g, '');
+  if (/<[a-zA-Z][^>]*>/.test(withoutCodeOrMath)) {
     errors.push(`${fileName}: raw HTML is not rendered. Use Markdown only.`);
   }
   return errors;
