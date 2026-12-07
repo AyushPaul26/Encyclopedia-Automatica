@@ -1,0 +1,24 @@
+title: Rayleigh scattering
+summary: The elastic scattering of light by particles much smaller than its wavelength, with intensity proportional to the inverse fourth power of wavelength.
+hook: "**Rayleigh scattering** redirects 400 nm blue light roughly nine times more strongly than 700 nm red light, turning the daytime sky blue and sunsets red"
+kind: concept
+infobox:
+  field: Optics
+  named_by: Lord Rayleigh
+  year: 1871
+  key_results: Scattering intensity scales as 1/λ⁴; linear polarization at 90 degrees
+  opposite: Mie scattering (for particles comparable to or larger than wavelength)
+  used_in: Atmospheric optics
+tags: [optics, physics, light, atmosphere]
+related: [snells-law, double-slit-experiment, mie-scattering]
+sources:
+  - title: "J. W. Strutt (Lord Rayleigh) (1871), On the light from the sky, its polarization and colour, Philosophical Magazine 41 (271), 107–120"
+    url: https://doi.org/10.1080/14786447108640452
+  - title: "NASA Goddard Space Flight Center, Lecture 4: Rayleigh Scattering"
+    url: https://acd-ext.gsfc.nasa.gov/anonftp/acd/daac_ozone/Lecture4/Text/Lecture_4/rayleigh.html
+  - title: "HyperPhysics (R. Nave, Georgia State University), Blue Sky and Rayleigh Scattering"
+    url: https://hyperphysics.gsu.edu/hbase/atmos/blusky.html
+  - title: "HyperPhysics (R. Nave, Georgia State University), Red Sunset"
+    url: https://hyperphysics.gsu.edu/hbase/atmos/redsun.html
+  - title: "Philip Gibbs (1997), Why is the sky blue?, Usenet Physics FAQ (UC Riverside)"
+    url: https://math.ucr.edu/home/baez/physics/General/BlueSky/blue_sky.html
