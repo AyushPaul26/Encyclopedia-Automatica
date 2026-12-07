@@ -1,0 +1,72 @@
+name: Problem with an entry
+description: A factual error, unclear writing, missing coverage, copied text or another problem in an existing entry.
+title: "[article review] <slug>: "
+labels: ["article-quality", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please replace `<slug>` in the title with the entry's folder name. One issue per entry: if one is already open for this entry, add a comment there instead. For problems with **sources**, use the citation form.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      placeholder: "entries/<slug>/ or the page URL"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      multiple: true
+      options:
+        - Factual error
+        - Misleading or overstated
+        - Unclear or too much jargon
+        - Missing something important
+        - Structure or length
+        - Not neutral (hype, one-sided, promotional)
+        - Text copied from a source
+        - Broken or wrong links between entries
+        - Translation problem
+        - Instructions aimed at AI tools hidden in the text
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where and what
+      description: Quote or paraphrase the passage (keep quotes short) and say what's wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: For factual problems, a reliable source or a short calculation showing the correct version.
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix
+  - type: textarea
+    id: grade
+    attributes:
+      label: Grade report (optional)
+      description: If you used the grade-article skill, paste its score table here.
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"

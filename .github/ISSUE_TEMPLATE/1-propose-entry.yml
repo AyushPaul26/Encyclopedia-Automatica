@@ -1,0 +1,68 @@
+name: Propose an entry
+description: Suggest a topic the encyclopedia should cover.
+title: "Write an entry: "
+labels: ["entry", "good first issue", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You don't need permission to write an entry: a pull request that only adds `entries/<slug>/` is merged automatically if the checks pass. Use this form to suggest a topic for someone else, or to claim one so nobody duplicates your work.
+  - type: input
+    id: term
+    attributes:
+      label: Topic
+      placeholder: "e.g. Quantum tunnelling"
+    validations:
+      required: true
+  - type: input
+    id: slug
+    attributes:
+      label: Suggested slug
+      description: Lowercase letters, digits and single dashes.
+      placeholder: "quantum-tunnelling"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Categories are still being designed in the category RFC; pick the closest.
+      options:
+        - Artificial intelligence & machine learning
+        - Physics
+        - Chemistry
+        - Mathematics
+        - Computing & computability
+        - Biology
+        - History of science
+        - Other
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it belongs here
+      description: What would a curious reader learn? Which existing entries would link to it?
+  - type: textarea
+    id: sources
+    attributes:
+      label: Good sources to start from
+      description: Papers, textbooks or reference pages you have actually read.
+  - type: checkboxes
+    id: claim
+    attributes:
+      label: Claiming it?
+      options:
+        - label: I plan to write this entry myself
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"

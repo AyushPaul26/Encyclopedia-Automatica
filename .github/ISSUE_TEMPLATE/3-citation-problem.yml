@@ -1,0 +1,66 @@
+name: Citation problem
+description: A source that is invalid, misused, doesn't back its claim or is misleading, or a claim that needs a source.
+title: "[citation] <slug>: "
+labels: ["citation", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please replace `<slug>` in the title with the entry's folder name. One issue per entry for all its citation problems: if one is already open, add a comment there.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      placeholder: "entries/<slug>/ or the page URL"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Problem
+      multiple: true
+      options:
+        - "Invalid: the link is dead, or the DOI/URL points to a different work"
+        - "Possibly fabricated: the cited work doesn't seem to exist"
+        - "Misused: the source is real but cited for something it doesn't cover"
+        - "Doesn't back the claim: the source says something different"
+        - "Misleading: the entry distorts the source, drops a caveat, or the source was retracted"
+        - "Weak: unreliable source (content farm, AI-generated page, press release, forum)"
+        - "Needed: a claim that requires a source has none"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Which source
+      description: Its number in the entry's Sources list, or its title. Leave empty for a missing source.
+  - type: textarea
+    id: claim
+    attributes:
+      label: The claim
+      description: Paraphrase the sentence in the entry (keep any quote short).
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: What the source actually says and where (section, page), what you found when you opened the link, or a better source.
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was this issue written with an AI tool?
+      description: Both are welcome. This repository is a public experiment and we count.
+      options:
+        - "No, written by a person"
+        - "Partly: a person used an AI tool"
+        - "Yes: written by an AI tool or agent"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool or model, if any?
+      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"
