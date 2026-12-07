@@ -18,13 +18,16 @@ export const MAX_SLUG = 60;
 
 export const LIMITS = {
   textFile: 64 * 1024, // index.md, meta.yml, translations
-  demo: 48 * 1024, // demo.js
+  demo: 48 * 1024, // each demo file
+  demos: 6, // demo files per entry
   image: 200 * 1024, // each image
   entry: 400 * 1024, // whole folder
   images: 3, // images per entry
 };
 
 const IMAGE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(png|jpe?g|webp)$/;
+// demo.js is the entry's main demo; demo-<name>.js are extra ones.
+const DEMO_RE = /^demo(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?\.js$/;
 const TRANSLATION_RE = new RegExp(`^index\\.(${Object.keys(LANGS).join('|')})\\.md$`);
 
 /** Is this a filename allowed inside an entry folder? */
@@ -32,10 +35,34 @@ export function isAllowedEntryFile(name) {
   return (
     name === 'index.md' ||
     name === 'meta.yml' ||
-    name === 'demo.js' ||
+    (DEMO_RE.test(name) && name.length <= 50) ||
     TRANSLATION_RE.test(name) ||
     IMAGE_RE.test(name)
   );
+}
+
+export function isDemo(name) {
+  return DEMO_RE.test(name);
+}
+
+/** The name used to place a demo in the text: `main` for demo.js, `<name>` for demo-<name>.js. */
+export function demoName(file) {
+  const m = DEMO_RE.exec(file);
+  return m ? m[1] || 'main' : null;
+}
+
+/**
+ * A demo's own title and description, from comment lines at the top of the file:
+ *   // @title Watch a qubit on the Bloch sphere
+ *   // @description Drag the state and measure it.
+ */
+export function demoHeader(code) {
+  const out = {};
+  for (const line of String(code).split('\n').slice(0, 15)) {
+    const m = /^\s*\/\/\s*@(title|description)\s+(.+?)\s*$/.exec(line);
+    if (m && !out[m[1]]) out[m[1]] = m[2];
+  }
+  return out;
 }
 
 export function isImage(name) {
@@ -68,7 +95,7 @@ export function classifyPR(files) {
   if (!Array.isArray(files) || files.length === 0) {
     return { lane: 'engine', reasons: ['The PR changes no files.'] };
   }
-  if (files.length > 3 + LIMITS.images + Object.keys(LANGS).length) {
+  if (files.length > 2 + LIMITS.demos + LIMITS.images + Object.keys(LANGS).length) {
     reasons.push(`The PR changes ${files.length} files, which is more than one entry can hold.`);
   }
 
@@ -265,18 +292,35 @@ export function validateMeta(meta) {
  * Validate demo.js source text. The demo is inlined into a sandboxed iframe's
  * srcdoc, so it must not be able to break out of its <script> element.
  */
-export function validateDemo(code) {
+export function validateDemo(code, fileName = 'demo.js') {
   const errors = [];
   if (/<\/?script/i.test(code) || /<!--/.test(code)) {
-    errors.push('demo.js must not contain `<script`, `</script` or `<!--` (build the strings in pieces if you need them).');
+    errors.push(`${fileName} must not contain \`<script\`, \`</script\` or \`<!--\` (build the strings in pieces if you need them).`);
   }
-  if (code.trim().length === 0) errors.push('demo.js is empty.');
+  if (code.trim().length === 0) errors.push(`${fileName} is empty.`);
+  const { title, description } = demoHeader(code);
+  if (title !== undefined && (title.length > 80 || /[<>`[\]]/.test(title))) errors.push(`${fileName}: \`// @title\` must be plain text of at most 80 characters.`);
+  if (description !== undefined && (description.length > 400 || /[<>`[\]]/.test(description))) {
+    errors.push(`${fileName}: \`// @description\` must be plain text of at most 400 characters.`);
+  }
   return errors;
 }
 
+/** Demo names placed in the text with a fenced block: ```demo\n<name>\n``` */
+export function placedDemos(md) {
+  return [...String(md).matchAll(/^```demo[ \t]*\n[ \t]*([a-z0-9-]+)[ \t]*\n```[ \t]*$/gm)].map((m) => m[1]);
+}
+
 /** Validate a markdown body (index.md or a translation). */
-export function validateMarkdown(md, { fileName, imageNames = [] }) {
+export function validateMarkdown(md, { fileName, imageNames = [], demoNames = null }) {
   const errors = [];
+  if (demoNames) {
+    const placed = placedDemos(md);
+    for (const n of placed) {
+      if (!demoNames.includes(n)) errors.push(`${fileName}: there is no demo called \`${n}\` in this entry (it has: ${demoNames.join(', ') || 'none'}).`);
+    }
+    for (const n of new Set(placed)) if (placed.filter((x) => x === n).length > 1) errors.push(`${fileName}: the demo \`${n}\` is placed more than once.`);
+  }
   if (md.trim().length < 200) errors.push(`${fileName}: an entry needs at least 200 characters of text.`);
   if (/^#\s/m.test(md)) errors.push(`${fileName}: don't use a top-level \`#\` heading; the title comes from meta.yml. Start at \`##\`.`);
 

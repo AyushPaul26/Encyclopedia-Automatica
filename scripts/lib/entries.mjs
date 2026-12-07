@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import YAML from 'yaml';
 import {
   LIMITS,
+  demoHeader,
+  demoName,
   isAllowedEntryFile,
+  isDemo,
   isImage,
   isValidSlug,
   translationLang,
@@ -48,8 +51,8 @@ export function loadEntry(slug) {
     if (isImage(name)) {
       images.push(name);
       if (st.size > LIMITS.image) errors.push(`${slug}/${name}: images must be under ${LIMITS.image / 1024} KB.`);
-    } else if (name === 'demo.js') {
-      if (st.size > LIMITS.demo) errors.push(`${slug}/demo.js must be under ${LIMITS.demo / 1024} KB.`);
+    } else if (isDemo(name)) {
+      if (st.size > LIMITS.demo) errors.push(`${slug}/${name} must be under ${LIMITS.demo / 1024} KB.`);
     } else if (st.size > LIMITS.textFile) {
       errors.push(`${slug}/${name} must be under ${LIMITS.textFile / 1024} KB.`);
     }
@@ -71,17 +74,25 @@ export function loadEntry(slug) {
   }
   if (meta !== null) errors.push(...validateMeta(meta).map((e) => `${slug}/${e}`));
 
+  // Demos: demo.js first, then demo-<name>.js in name order.
+  const demoFiles = files.filter(isDemo).sort((a, b) => (a === 'demo.js' ? -1 : b === 'demo.js' ? 1 : a.localeCompare(b)));
+  if (demoFiles.length > LIMITS.demos) errors.push(`${slug}: at most ${LIMITS.demos} demos.`);
+  const demos = demoFiles.map((file) => {
+    const code = readFileSync(join(dir, file), 'utf8');
+    errors.push(...validateDemo(code, file).map((e) => `${slug}/${e}`));
+    const head = demoHeader(code);
+    const fromMeta = file === 'demo.js' ? meta?.demo || {} : {};
+    return { file, name: demoName(file), code, title: fromMeta.title || head.title || null, description: fromMeta.description || head.description || null };
+  });
+  const demoNames = demos.map((d) => d.name);
+
   const body = readFileSync(join(dir, 'index.md'), 'utf8');
-  errors.push(...validateMarkdown(body, { fileName: `${slug}/index.md`, imageNames: images }));
+  errors.push(...validateMarkdown(body, { fileName: `${slug}/index.md`, imageNames: images, demoNames }));
   for (const [lang, md] of Object.entries(translations)) {
-    errors.push(...validateMarkdown(md, { fileName: `${slug}/index.${lang}.md`, imageNames: images }));
+    errors.push(...validateMarkdown(md, { fileName: `${slug}/index.${lang}.md`, imageNames: images, demoNames }));
   }
 
-  let demo = null;
-  if (files.includes('demo.js')) {
-    demo = readFileSync(join(dir, 'demo.js'), 'utf8');
-    errors.push(...validateDemo(demo).map((e) => `${slug}/${e}`));
-  }
-
-  return { entry: { slug, meta: meta || {}, body, translations, demo, images }, errors };
+  // `demo` is the first demo's code, kept so "does this entry have a demo?" stays simple.
+  const demo = demos[0]?.code || null;
+  return { entry: { slug, meta: meta || {}, body, translations, demo, demos, images }, errors };
 }

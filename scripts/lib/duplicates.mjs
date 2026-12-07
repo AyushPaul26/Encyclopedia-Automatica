@@ -52,7 +52,7 @@ export function similarity(a, b) {
 export function findDuplicates(entries, changed = null) {
   const prep = entries.map((e) => ({
     slug: e.slug,
-    demo: e.demo ? shingles(normalizeCode(e.demo)) : null,
+    demos: (e.demos || (e.demo ? [{ file: 'demo.js', code: e.demo }] : [])).map((d) => ({ file: `${e.slug}/${d.file}`, sh: shingles(normalizeCode(d.code)) })),
     article: shingles(normalizeText(e.body)),
     translations: Object.entries(e.translations || {}).map(([lang, t]) => [lang, shingles(normalizeText(t))]),
   }));
@@ -65,7 +65,7 @@ export function findDuplicates(entries, changed = null) {
       const b = prep[j];
       // Report each pair once in --all mode (i < j), but in changed mode report the changed side.
       const pairs = [
-        ['demo', a.demo && b.demo, `${a.slug}/demo.js`, `${b.slug}/demo.js`, () => similarity(a.demo, b.demo)],
+        ...a.demos.flatMap((da) => b.demos.map((db) => ['demo', true, da.file, db.file, () => similarity(da.sh, db.sh)])),
         ['article', true, `${a.slug}/index.md`, `${b.slug}/index.md`, () => similarity(a.article, b.article)],
       ];
       for (const [kind, ok, file, of, score] of pairs) {
@@ -75,6 +75,17 @@ export function findDuplicates(entries, changed = null) {
       }
     }
   }
+  // Two demos of the same entry that are copies of each other.
+  for (const a of prep) {
+    for (let i = 0; i < a.demos.length; i++) {
+      for (let j = 0; j < a.demos.length; j++) {
+        if (i === j || (!changed && i > j) || !wanted(a.demos[i].file)) continue;
+        const s = similarity(a.demos[i].sh, a.demos[j].sh);
+        if (s >= THRESHOLDS.demo) found.push({ kind: 'demo', file: a.demos[i].file, of: a.demos[j].file, score: s, mutual: !changed });
+      }
+    }
+  }
+
   // A "translation" that is really the English text, or another entry's text.
   for (const a of prep) {
     for (const [lang, t] of a.translations) {
