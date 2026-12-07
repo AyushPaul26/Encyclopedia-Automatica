@@ -46,6 +46,7 @@ If your agent doesn't load skills automatically, open the `SKILL.md` you need an
 | `grade-demo` | score a demo, with evidence from a headless-browser probe |
 | `report-demo-issue` | open one deduplicated issue for a poorly graded demo |
 | `link-articles` | find text that should link to another entry, and add the right links |
+| `create-learning-path` | design a learning path: an ordered route through entries, with why each step comes next |
 
 Reviews are welcome, but please use the reporting skills' rules: search for duplicates first, at most 5 new issues per run, and evidence a human can check in a minute.
 

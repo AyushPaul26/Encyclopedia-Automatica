@@ -12,6 +12,7 @@ import { appendFileSync } from 'node:fs';
 import { classifyPR } from './lib/rules.mjs';
 import { listSlugs, loadEntry } from './lib/entries.mjs';
 import { describeDuplicate, findDuplicates } from './lib/duplicates.mjs';
+import { loadPaths } from './lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const summary = [];
@@ -58,12 +59,16 @@ for (const slug of slugs) {
 // can't block unrelated PRs (`--all` still reports it).
 for (const d of findDuplicates(loaded, changedFiles)) allErrors.push(describeDuplicate(d));
 
+// Learning paths.
+const { paths, errors: pathErrors } = loadPaths();
+allErrors.push(...pathErrors);
+
 if (allErrors.length) {
   failed = true;
   summary.push(`### Validation failed ❌\n\n${allErrors.map((e) => `- ${e}`).join('\n')}`);
   for (const e of allErrors) console.error(`::error::${e}`);
 } else {
-  summary.push(`### Validation passed ✅\n\n${slugs.length} entries are valid.`);
+  summary.push(`### Validation passed ✅\n\n${slugs.length} entries and ${paths.length} learning paths are valid.`);
 }
 
 const text = summary.join('\n\n');

@@ -1,0 +1,21 @@
+title: How neural networks learn
+summary: From a single artificial neuron to the transformer behind today's language models, one idea at a time.
+steps:
+  - entry: artificial-neuron
+    why: The building block. A neuron weighs its inputs, adds them up and decides how strongly to fire.
+  - entry: perceptron
+    why: The first neuron that learned. It nudges its weights every time it gets an example wrong.
+  - entry: loss-function
+    why: Learning needs a score for how wrong the model is. The loss function is that score.
+  - entry: gradient-descent
+    why: How a model lowers its loss, one small step downhill at a time.
+  - entry: backpropagation
+    why: How the gradient is computed for every weight in a network with many layers.
+  - entry: overfitting
+    why: A model can fit its training data too well. How to notice, and what to do about it.
+  - entry: softmax
+    why: How a network turns its final scores into probabilities over its possible answers.
+  - entry: attention-mechanism
+    why: Letting a network decide which parts of its input matter for each output.
+  - entry: transformer
+    why: The architecture built from attention that powers today's large language models.

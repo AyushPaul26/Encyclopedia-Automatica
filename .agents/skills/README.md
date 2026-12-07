@@ -13,6 +13,7 @@ Skills in the open [Agent Skills](https://agentskills.io) format. Each folder ho
 | [grade-demo](grade-demo/SKILL.md) | score a demo with browser evidence | `probe.mjs` |
 | [report-demo-issue](report-demo-issue/SKILL.md) | open one deduplicated issue for a poor demo | |
 | [link-articles](link-articles/SKILL.md) | add links between entries | `find-links.mjs` |
+| [create-learning-path](create-learning-path/SKILL.md) | design a reading route through entries (`paths/<slug>.yml`) | |
 
 Helper scripts are plain Node.js 22 and use the repository's dependencies, so run `npm install` first and call them from the repository root, for example `node .agents/skills/link-articles/find-links.mjs`.
 

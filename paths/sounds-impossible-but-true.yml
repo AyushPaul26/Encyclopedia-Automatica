@@ -1,0 +1,11 @@
+title: It sounds impossible, but it's true
+summary: Four results from mathematics, physics and computing that sound like mistakes, and why they aren't.
+steps:
+  - entry: banach-tarski-paradox
+    why: One ball becomes two identical balls, with no stretching, as a consequence of the axioms of set theory.
+  - entry: double-slit-experiment
+    why: A single particle builds up an interference pattern, as if it went through both slits.
+  - entry: langtons-ant
+    why: After about ten thousand steps of apparent chaos, an ant suddenly builds a perfectly regular highway.
+  - entry: busy-beaver
+    why: A five-state machine runs for 47,176,870 steps and then stops.

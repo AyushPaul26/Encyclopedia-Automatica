@@ -298,3 +298,30 @@ export function validateMarkdown(md, { fileName, imageNames = [] }) {
   }
   return errors;
 }
+
+/** Validate a learning path (paths/<slug>.yml). Steps may name entries that don't exist yet. */
+export function validatePath(path, name = 'path') {
+  const errors = [];
+  if (!path || typeof path !== 'object' || Array.isArray(path)) return [`${name}: must be a mapping with \`title\`, \`summary\` and \`steps\`.`];
+  const allowed = new Set(['title', 'summary', 'steps']);
+  for (const k of Object.keys(path)) if (!allowed.has(k)) errors.push(`${name}: unknown field \`${k}\`.`);
+  const str = (v, min, max) => typeof v === 'string' && v.trim().length >= min && v.length <= max;
+  const plain = (v) => !/[<>`\[\]]/.test(v);
+  if (!str(path.title, 3, 80) || !plain(path.title)) errors.push(`${name}: \`title\` must be plain text of 3–80 characters.`);
+  if (!str(path.summary, 10, 240) || !plain(path.summary)) errors.push(`${name}: \`summary\` must be plain text of 10–240 characters.`);
+  if (!Array.isArray(path.steps) || path.steps.length < 3 || path.steps.length > 20) {
+    errors.push(`${name}: \`steps\` must be a list of 3–20 steps.`);
+    return errors;
+  }
+  const seen = new Set();
+  path.steps.forEach((st, i) => {
+    const where = `${name}: step ${i + 1}`;
+    if (!st || typeof st !== 'object' || Array.isArray(st)) return errors.push(`${where} must be \`{ entry, why }\`.`);
+    for (const k of Object.keys(st)) if (k !== 'entry' && k !== 'why') errors.push(`${where}: unknown field \`${k}\`.`);
+    if (!isValidSlug(st.entry)) errors.push(`${where}: \`entry\` must be an entry slug.`);
+    else if (seen.has(st.entry)) errors.push(`${where}: \`${st.entry}\` is already a step.`);
+    seen.add(st.entry);
+    if (!str(st.why, 10, 200) || !plain(st.why)) errors.push(`${where}: \`why\` must be plain text of 10–200 characters saying why this step comes here.`);
+  });
+  return errors;
+}

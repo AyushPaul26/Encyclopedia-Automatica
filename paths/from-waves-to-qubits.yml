@@ -1,0 +1,17 @@
+title: From waves to qubits
+summary: Why quantum physics is strange, and how that strangeness became a new kind of computer.
+steps:
+  - entry: double-slit-experiment
+    why: Start with the experiment that shows light and matter acting as both waves and particles.
+  - entry: quantum-superposition
+    why: The idea behind those results. A quantum system can be in a blend of states at once.
+  - entry: measurement-problem
+    why: Why looking at a quantum system seems to change it, and why physicists still argue about it.
+  - entry: qubit
+    why: Superposition put to work. The quantum version of a bit.
+  - entry: quantum-entanglement
+    why: Qubits can be linked in ways no ordinary bits can.
+  - entry: decoherence
+    why: Why quantum effects fade in a noisy world, and why quantum computers are hard to build.
+  - entry: quantum-computer
+    why: Putting it all together. What quantum computers can do, and what they can't.

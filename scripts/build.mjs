@@ -19,12 +19,14 @@ import YAML from 'yaml';
 import { KINDS, LANGS, isSafeHref } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
 import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
+import { loadPaths } from './lib/paths.mjs';
 
 const DIST = join(ROOT, 'dist');
 const SITE = join(ROOT, 'site');
 const BASE = (process.env.BASE_PATH || '/').replace(/\/?$/, '/');
 const REPO = process.env.GITHUB_REPOSITORY || 'yolo-hipster/Encyclopedia-Automatica';
 const REPO_URL = `https://github.com/${REPO}`;
+const SITE_URL = `https://${REPO.split('/')[0].toLowerCase()}.github.io/${REPO.split('/')[1]}/`;
 const NAME = 'Encyclopedia Automatica';
 
 // ---------------------------------------------------------------------------
@@ -70,6 +72,12 @@ const wanted = (YAML.parse(readFileSync(join(ROOT, 'wanted.yml'), 'utf8')) || []
   typeof w === 'string' ? { term: w, slug: idify(w) } : { term: w.term, slug: w.slug || idify(w.term) },
 );
 const wantedBySlug = new Map(wanted.map((w) => [w.slug, w]));
+
+// Learning paths, and for each entry the paths it is a step of.
+const { paths: PATHS, errors: pathErrors } = loadPaths();
+if (pathErrors.length) console.warn(`Skipped invalid learning paths:\n${pathErrors.join('\n')}`);
+const pathsOf = new Map(); // entry slug -> [{ path, index }]
+for (const path of PATHS) path.steps.forEach((st, index) => pathsOf.set(st.entry, [...(pathsOf.get(st.entry) || []), { path, index }]));
 const displayName = (slug) => entries.get(slug)?.meta.title || wantedBySlug.get(slug)?.term || titleCase(slug);
 
 // ---------------------------------------------------------------------------
@@ -272,6 +280,7 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '',
   const nav = [
     ['', 'Main page'],
     ['all/', 'All entries'],
+    ['paths/', 'Paths'],
     ['graph/', 'Graph'],
     ['wanted/', 'Wanted'],
     ['stats/', 'Stats'],
@@ -384,8 +393,10 @@ function entryPage(entry, lang = null) {
   <p class="lede">${esc(meta.summary)}</p>
   ${langLinks}
   ${demo ? demo.html : noDemo}
+  ${pathPills(slug)}
   ${infobox(entry)}
   <div class="prose">${renderMarkdown(md, { slug, trackLinks: !lang })}</div>
+  ${pathNav(slug)}
   ${sources}
   ${related}
   ${tags}
@@ -743,6 +754,17 @@ function mainPage(rfcs) {
 </section>`
     : '';
 
+  const pathsBox = PATHS.length
+    ? `
+<section class="mp-box mp-paths" aria-labelledby="mp-paths-h">
+  <h2 id="mp-paths-h">Learning paths</h2>
+  <div class="mp-body">
+    <ul>${PATHS.map((p) => `<li><a href="${pathHref(p)}"><b>${esc(p.title)}</b></a> <span class="mp-date">${p.steps.length} steps</span><br><span class="mp-sub">${esc(p.summary)}</span></li>`).join('')}</ul>
+    <p class="mp-foot"><a href="${BASE}paths/">All paths</a> · <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#learning-paths">Make one</a></p>
+  </div>
+</section>`
+    : '';
+
   const recentBox = `
 <section class="mp-box mp-new" aria-labelledby="mp-new-h">
   <h2 id="mp-new-h">Recently added</h2>
@@ -839,13 +861,120 @@ function mainPage(rfcs) {
 ${welcome}
 <div class="mp-columns">
   <div class="mp-col">${featuredBox}${dykBox}${demoBox}</div>
-  <div class="mp-col">${recentBox}${talkBox}${wantedBox}</div>
+  <div class="mp-col">${pathsBox}${recentBox}${talkBox}${wantedBox}</div>
 </div>
 ${subjects}
 ${other}
 ${langs}
 </div>`;
   return page({ body, active: 'Main page', hashes: demo ? demo.hashes : [] });
+}
+
+// ---------------------------------------------------------------------------
+// Learning paths
+// ---------------------------------------------------------------------------
+
+const pathHref = (path, step) => `${BASE}paths/${path.slug}/${step ? `#step-${step}` : ''}`;
+const stepTitle = (slug) => displayName(slug);
+const proposeHref = (slug, path, index) =>
+  `${REPO_URL}/issues/new?${new URLSearchParams({
+    template: '1-propose-entry.yml',
+    title: `Write an entry: ${stepTitle(slug)}`,
+    term: stepTitle(slug),
+    slug,
+    why: `Step ${index + 1} of the learning path "${path.title}" (${SITE_URL}paths/${path.slug}/):\n\n> ${path.steps[index].why}`,
+  }).toString().replace(/\+/g, '%20')}`
+    .replace(/&/g, '&amp;');
+
+// "Step 3 of 9 in How neural networks learn", under the entry's summary.
+function pathPills(slug) {
+  const list = pathsOf.get(slug);
+  if (!list) return '';
+  return `<p class="path-pills">${list
+    .map(({ path, index }) => `<a class="path-pill" href="${pathHref(path, index + 1)}"><span aria-hidden="true">⟿</span> Step ${index + 1} of ${path.steps.length} in <b>${esc(path.title)}</b></a>`)
+    .join(' ')}</p>`;
+}
+
+// Previous / next at the end of the entry, with a dot per step.
+function pathNav(slug) {
+  const list = pathsOf.get(slug);
+  if (!list) return '';
+  return list
+    .map(({ path, index }) => {
+      const prev = path.steps[index - 1];
+      const next = path.steps[index + 1];
+      const link = (st, i, rel) => {
+        const label = rel === 'prev' ? `← ${esc(stepTitle(st.entry))}` : `${esc(stepTitle(st.entry))} →`;
+        return entries.has(st.entry)
+          ? `<a class="path-${rel}" rel="${rel}" href="${BASE}entries/${st.entry}/"><small>${rel === 'prev' ? 'Previous' : 'Next'}</small>${label}</a>`
+          : `<a class="path-${rel} missing" href="${pathHref(path, i + 1)}"><small>${rel === 'prev' ? 'Previous' : 'Next'} · not written yet</small>${label}</a>`;
+      };
+      const skip = next && !entries.has(next.entry) ? path.steps.slice(index + 2).find((st) => entries.has(st.entry)) : null;
+      const dots = path.steps
+        .map(
+          (st, i) =>
+            `<li class="${i === index ? 'here' : ''}${entries.has(st.entry) ? '' : ' missing'}" data-slug="${esc(st.entry)}"><a href="${entries.has(st.entry) ? `${BASE}entries/${st.entry}/` : pathHref(path, i + 1)}" title="${i + 1}. ${esc(stepTitle(st.entry))}${entries.has(st.entry) ? '' : ' (not written yet)'}"><span class="sr-only">${i + 1}. ${esc(stepTitle(st.entry))}</span></a></li>`,
+        )
+        .join('');
+      return `<nav class="path-nav" aria-label="Learning path: ${esc(path.title)}">
+  <p class="path-nav-title">Learning path · <a href="${pathHref(path)}">${esc(path.title)}</a> · step ${index + 1} of ${path.steps.length}</p>
+  <ol class="path-dots">${dots}</ol>
+  <div class="path-links">${prev ? link(prev, index - 1, 'prev') : '<span></span>'}${next ? link(next, index + 1, 'next') : `<a class="path-next" href="${BASE}paths/"><small>End of the path</small>More learning paths →</a>`}</div>
+  ${skip ? `<p class="hint">The next step isn't written yet. <a href="${proposeHref(next.entry, path, index + 1)}">Ask for it</a>, write it, or skip ahead to <a href="${BASE}entries/${skip.entry}/">${esc(stepTitle(skip.entry))}</a>.</p>` : ''}
+</nav>`;
+    })
+    .join('');
+}
+
+function pathCard(path) {
+  const written = path.steps.filter((st) => entries.has(st.entry)).length;
+  const first = path.steps.find((st) => entries.has(st.entry));
+  return `<li class="path-card" data-steps="${esc(path.steps.filter((st) => entries.has(st.entry)).map((st) => st.entry).join(' '))}">
+  <h2><a href="${pathHref(path)}">${esc(path.title)}</a></h2>
+  <p>${esc(path.summary)}</p>
+  <ol class="path-dots">${path.steps.map((st) => `<li class="${entries.has(st.entry) ? '' : 'missing'}" data-slug="${esc(st.entry)}" title="${esc(stepTitle(st.entry))}"></li>`).join('')}</ol>
+  <p class="hint">${path.steps.length} steps · ${written} written${written < path.steps.length ? ` · ${path.steps.length - written} waiting for an author` : ''}<span class="path-progress"></span></p>
+  ${first ? `<p><a class="button" href="${BASE}entries/${first.entry}/">Start with ${esc(stepTitle(first.entry))}</a> <a class="button ghost" href="${pathHref(path)}">See every step</a></p>` : ''}
+</li>`;
+}
+
+function pathsIndexPage() {
+  const body = `
+<h1>Learning paths</h1>
+<p class="lede">Routes through the encyclopedia, one idea at a time. Each step says why it comes next. Steps that aren't written yet are part of the route too: they're the encyclopedia's to-do list.</p>
+<ul class="path-cards">${PATHS.map(pathCard).join('')}</ul>
+<h2>Make a path</h2>
+<p>A path is one small YAML file in <a href="${REPO_URL}/tree/main/paths"><code>paths/</code></a>: a title, a summary, and 3–20 steps, each an entry slug with a sentence on why it comes there. Steps can name entries that don't exist yet. New paths are reviewed by a maintainer. See <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#learning-paths">how to propose one</a>.</p>
+<p class="hint">Your progress is remembered in this browser only.</p>`;
+  return page({ title: 'Learning paths', description: 'Routes through the encyclopedia, one idea at a time.', body, active: 'Paths' });
+}
+
+function pathPage(path) {
+  const written = path.steps.filter((st) => entries.has(st.entry));
+  const steps = path.steps
+    .map((st, i) => {
+      const e = entries.get(st.entry);
+      const head = e
+        ? `<h2><a href="${BASE}entries/${st.entry}/">${esc(e.meta.title)}</a>${e.meta.kind ? ` <span class="kind-label">${esc(kindLabel(e.meta))}</span>` : ''}${e.demo ? ' <span class="badge" title="Has an interactive demo">▶ demo</span>' : ''}<span class="read-mark" aria-label="read" hidden>✓ read</span></h2>`
+        : `<h2><span class="missing-title">${esc(stepTitle(st.entry))}</span> <span class="kind-label">Not written yet</span></h2>`;
+      const extra = e
+        ? `<p class="step-summary">${esc(e.meta.summary)}</p>`
+        : `<p class="step-summary">Nobody has written this entry yet. <a href="${proposeHref(st.entry, path, i)}">Ask for it</a> or write it yourself: copy a template from <a href="${REPO_URL}/tree/main/entries/_templates"><code>entries/_templates/</code></a> to <code>entries/${esc(st.entry)}/</code> and open a pull request.</p>`;
+      return `<li id="step-${i + 1}" class="step${e ? '' : ' missing'}" data-slug="${esc(st.entry)}">
+  <span class="step-num" aria-hidden="true">${i + 1}</span>
+  <div class="step-body">${head}<p class="step-why">${esc(st.why)}</p>${extra}</div>
+</li>`;
+    })
+    .join('');
+  const body = `
+<p class="kicker"><a href="${BASE}paths/">Learning paths</a></p>
+<h1>${esc(path.title)}</h1>
+<p class="lede">${esc(path.summary)}</p>
+<p class="hint">${path.steps.length} steps · ${written.length} written<span class="path-progress"></span></p>
+${written.length ? `<p><a class="button" href="${BASE}entries/${written[0].entry}/">Start with ${esc(stepTitle(written[0].entry))}</a></p>` : ''}
+<ol class="path-steps">${steps}</ol>
+<p class="provenance"><a href="${REPO_URL}/blob/main/paths/${path.slug}.yml">Edit this path</a> · <a href="${REPO_URL}/commits/main/paths/${path.slug}.yml">History</a> · <a href="${BASE}paths/">All learning paths</a></p>`;
+  return page({ title: path.title, description: path.summary, body, active: 'Paths' });
 }
 
 function allPage() {
@@ -904,6 +1033,17 @@ ${
         .join('')}</ul>`
     : ''
 }
+${(() => {
+  const needed = new Map();
+  for (const p of PATHS) p.steps.forEach((st) => !entries.has(st.entry) && needed.set(st.entry, [...(needed.get(st.entry) || []), p]));
+  return needed.size
+    ? `<h2>Needed by learning paths <small>(${needed.size})</small></h2>
+<ul class="wanted">${[...needed.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([s, ps]) => `<li><strong>${esc(stepTitle(s))}</strong> <code>entries/${esc(s)}/</code> <span class="hint">in ${ps.map((p) => `<a href="${pathHref(p, p.steps.findIndex((st) => st.entry === s) + 1)}">${esc(p.title)}</a>`).join(', ')}</span></li>`)
+        .join('')}</ul>`
+    : '';
+})()}
 <h2>Entries without a demo <small>(${needsDemo.length})</small></h2>
 <ul class="wanted">${needsDemo.map((e) => `<li><a href="${BASE}entries/${e.slug}/">${esc(e.meta.title)}</a> <code>entries/${e.slug}/demo.js</code></li>`).join('')}</ul>`;
   return page({ title: 'Wanted', body, active: 'Wanted' });
@@ -984,6 +1124,8 @@ for (const entry of entries.values()) {
 write('index.html', mainPage(await openRFCs()));
 write('all/index.html', allPage());
 write('wanted/index.html', wantedPage());
+write('paths/index.html', pathsIndexPage());
+for (const path of PATHS) write(`paths/${path.slug}/index.html`, pathPage(path));
 write('graph/index.html', graphPage());
 write('stats/index.html', statsPage(await prStats()));
 write('about/index.html', aboutPage());
