@@ -192,3 +192,12 @@ main:has(.graph-page) { max-width: 72rem; }
 .node .hit { fill: transparent; stroke: none; }
 .node.missing:not(.lit) text { opacity: 0; transition: opacity .15s; }
 .zoomed-in .node.missing text, .node.missing:hover text { opacity: 1; }
+
+/* Select text to open an issue */
+.select-bar { position: absolute; z-index: 10; display: flex; gap: 2px; padding: 3px; background: var(--ink); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); font: 600 0.8rem var(--sans); }
+.select-bar[hidden] { display: none; }
+.select-bar a { color: var(--paper); text-decoration: none; padding: 0.4rem 0.65rem; border-radius: 6px; white-space: nowrap; }
+.select-bar a:hover, .select-bar a:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
+.select-hint { margin-top: 2rem; }
+@media (max-width: 520px) { .select-bar { flex-direction: column; } }
+.select-bar a[hidden] { display: none; }

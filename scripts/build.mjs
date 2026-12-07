@@ -334,7 +334,7 @@ function entryPage(entry, lang = null) {
     : '';
 
   const body = `
-<article class="entry">
+<article class="entry" data-slug="${esc(slug)}" data-title="${esc(meta.title)}" data-repo="${esc(REPO_URL)}" data-lang="${esc(lang || 'en')}">
   ${entryTabs(slug, 'article')}
   <p class="kicker"><a href="${BASE}">Index</a> › ${esc(meta.title[0].toUpperCase())}</p>
   <h1>${esc(meta.title)}</h1>
@@ -345,6 +345,7 @@ function entryPage(entry, lang = null) {
   ${sources}
   ${related}
   ${tags}
+  <p class="hint select-hint">Spotted something? Select any text to ask for an article on it, request a citation, or report an error.</p>
   <p class="provenance">${prov}<a href="${BASE}entries/${slug}/history/">History</a> · <a href="${BASE}entries/${slug}/blame/index.md/">Who wrote what</a> · <a href="${BASE}graph/#${slug}">See in the graph</a> · <a href="${REPO_URL}/tree/main/entries/${slug}">Source</a></p>
 </article>`;
 
