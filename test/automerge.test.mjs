@@ -251,3 +251,13 @@ test('a self-review is only checked once the disclosure is present', async () =>
   const labels = calls.filter((c) => c.path === '/repos/o/r/issues/4/labels').map((c) => c.body.labels[0]);
   assert.deepEqual(labels, ['needs-disclosure']);
 });
+
+test("a maintainer's PR needs no original prompt; anyone else's does", async () => {
+  const noPrompt = reviewed.replace(/(\*\*Original prompt:\*\*.*)\n> .*/, '$1');
+  assert.notEqual(noPrompt, reviewed, 'the fixture lost its prompt');
+  const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')] };
+  const prs = [pr(1, { author_association: 'OWNER', body: noPrompt }), pr(2, { body: noPrompt })];
+  const { calls } = await run({ prs, files, checks: { [sha(1)]: green, [sha(2)]: green } });
+  assert.deepEqual(merges(calls), ['/repos/o/r/pulls/1/merge']);
+  assert.ok(calls.some((c) => c.path === '/repos/o/r/issues/2/labels' && c.body.labels[0] === 'needs-disclosure'));
+});

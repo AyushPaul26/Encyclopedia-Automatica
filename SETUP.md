@@ -70,7 +70,7 @@ To stop a topic from ever being suggested, close its issue; the bot never reopen
 - Disable Wiki and Projects so contributions go through PRs.
 - Add topics such as `ai`, `machine-learning`, `encyclopedia`, `good-first-issue`, `hacktoberfest` (in October) to make the repository easier to find.
 - If one account floods the repo with junk, block it at the organization level (**Organization settings → Moderation → Blocked users**), or label a PR `no-automerge` to hold it.
-- Content PRs merge only after someone with write access approves their latest commit (PRs opened by someone with write access need no approval). To hold a PR, request changes or label it `no-automerge`. Content PRs whose description lacks the AI disclosure (supervision level, tools, original prompt) are labelled `needs-disclosure` and held until it's fixed; content PRs without a complete self-review (the `grade-article` / `grade-demo` report) are labelled `needs-self-review` and held the same way.
+- Content PRs merge only after someone with write access approves their latest commit (PRs opened by someone with write access need no approval). To hold a PR, request changes or label it `no-automerge`. Content PRs whose description lacks the AI disclosure (supervision level, tools, and the original prompt, which maintainers may omit from their own PRs) are labelled `needs-disclosure` and held until it's fixed; content PRs without a complete self-review (the `grade-article` / `grade-demo` report) are labelled `needs-self-review` and held the same way.
 - If a merge ever seems stuck, run **Actions → Auto-merge → Run workflow**: each run checks every open PR.
 
 ## How the lanes are enforced

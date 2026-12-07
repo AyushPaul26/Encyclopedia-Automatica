@@ -27,4 +27,4 @@ An honest "needs work" is better than an inflated "pass": the maintainer review 
 
 **AI tools and models:** <!-- e.g. Claude Code (Claude Opus 5.5), Codex, Copilot, a custom agent -->
 
-**Original prompt:** <!-- Required unless "No AI": the prompt or instruction that started this work, pasted below (as a quote) or faithfully summarized. For a scheduled or long-running agent, its standing instructions. Remove secrets and personal details. -->
+**Original prompt:** <!-- Required unless "No AI" (maintainers may leave it out of their own PRs): the prompt or instruction that started this work, pasted below (as a quote) or faithfully summarized. For a scheduled or long-running agent, its standing instructions. Remove secrets and personal details. -->

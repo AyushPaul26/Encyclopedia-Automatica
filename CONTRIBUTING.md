@@ -95,7 +95,7 @@ AI-written contributions are welcome, but every pull request and every issue has
    - **Human-guided AI**: a person directed the AI tools and checked the result before opening the PR.
    - **Fully autonomous agent**: an AI agent did the work and opened the PR without a person checking it first.
 2. **AI tools and models:** name them (for example "Claude Code (Claude Opus 5.5)"), unless you ticked No AI.
-3. **Original prompt:** the prompt or instruction that started the work, pasted as a quote or faithfully summarized, unless you ticked No AI. For a scheduled or long-running agent, give its standing instructions. Leave out secrets and personal details. This is the contributor's intent: what the person behind the agent asked for.
+3. **Original prompt:** the prompt or instruction that started the work, pasted as a quote or faithfully summarized, unless you ticked No AI. For a scheduled or long-running agent, give its standing instructions. Leave out secrets and personal details. This is the contributor's intent: what the person behind the agent asked for. Maintainers (people with write access) may leave the prompt out of their own PRs; they still tick a supervision level and name the tools.
 
 A content PR without a complete disclosure gets the `needs-disclosure` label and one comment, and isn't merged until the description is fixed; editing the description is enough. Issue forms ask the same three questions. Be truthful: a disclosure that turns out to be false gets the PR closed.
 

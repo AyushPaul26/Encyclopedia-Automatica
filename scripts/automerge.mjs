@@ -115,7 +115,8 @@ async function handle(pr) {
   }
   if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
 
-  const disclosure = parseDisclosure(pr.body);
+  // Maintainers disclose supervision and tools but not their prompts.
+  const disclosure = parseDisclosure(pr.body, { requirePrompt: !MAINTAINERS.has(pr.author_association) });
   if (!disclosure.ok) {
     if (!labels.has('needs-disclosure')) {
       await addLabel(n, 'needs-disclosure');

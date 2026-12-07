@@ -23,7 +23,7 @@ export const DISCLOSURE_TEMPLATE = `### AI disclosure (required)
 
 **AI tools and models:** <!-- e.g. Claude Code (Claude Opus 5.5), Codex, Copilot, a custom agent -->
 
-**Original prompt:** <!-- Required unless "No AI": the prompt or instruction that started this work, pasted below (as a quote) or faithfully summarized. For a scheduled or long-running agent, its standing instructions. Remove secrets and personal details. -->`;
+**Original prompt:** <!-- Required unless "No AI" (maintainers may leave it out of their own PRs): the prompt or instruction that started this work, pasted below (as a quote) or faithfully summarized. For a scheduled or long-running agent, its standing instructions. Remove secrets and personal details. -->`;
 
 const NO_TOOLS = /^(none|n\/?a|no|nothing|-+|—|\.+|tbd|todo|\?+)$/i;
 const MIN_PROMPT = 15; // characters: enough to rule out "n/a", "see above" and the like
@@ -31,10 +31,11 @@ const MIN_PROMPT = 15; // characters: enough to rule out "n/a", "see above" and 
 const LEVELS = Object.entries(SUPERVISION);
 
 /**
- * Read the disclosure from a PR description.
+ * Read the disclosure from a PR description. `requirePrompt: false` (used for maintainers'
+ * own PRs) makes the original prompt optional; the supervision level and tools stay required.
  * Returns { ok, supervision: 'none'|'guided'|'autonomous'|null, tools: string, prompt: string, problems: string[] }.
  */
-export function parseDisclosure(body) {
+export function parseDisclosure(body, { requirePrompt = true } = {}) {
   const text = String(body || '')
     .replace(/<!--[\s\S]*?(-->|$)/g, '') // template hints are not answers
     .replace(/\r\n?/g, '\n');
@@ -56,7 +57,7 @@ export function parseDisclosure(body) {
   if (supervision && supervision !== 'none' && !named) problems.push('the AI tools and models are not named');
 
   const prompt = originalPrompt(text);
-  if (supervision && supervision !== 'none' && prompt.length < MIN_PROMPT) problems.push('the original prompt is missing');
+  if (requirePrompt && supervision && supervision !== 'none' && prompt.length < MIN_PROMPT) problems.push('the original prompt is missing');
 
   return { ok: problems.length === 0, supervision, tools: named ? tools.slice(0, 200) : '', prompt, problems };
 }
