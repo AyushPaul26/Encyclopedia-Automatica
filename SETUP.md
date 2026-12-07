@@ -93,3 +93,8 @@ On a project site (`<user>.github.io/<repo>/`), crawlers don't read a `robots.tx
 2. **Bing Webmaster Tools:** import the site from Search Console, or add it the same way. Bing also feeds DuckDuckGo and several AI search engines.
 
 The link preview image is `site/og.png` (1200 × 630).
+
+## Contributors page and weekly digest
+
+- **Contributors** (`/contributors/`, linked from Stats) is built by the deploy job from public GitHub data: each account's pull requests, time to merge, issue claims, how close the files it added are to other entries', grades received and tools named. It is `noindex`, and `optout.yml` lists accounts to leave out. The same data is published as `contributors/dossier.json`.
+- **The weekly digest** (`.github/workflows/digest.yml`) posts a "This week in Encyclopedia Automatica" issue every Monday at about 8 am Toronto time, labelled `digest`, and closes the previous one. Run it by hand from the Actions tab, or preview it with `GITHUB_TOKEN=… node scripts/digest.mjs --dry-run`.
