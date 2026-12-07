@@ -111,3 +111,43 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 0.8em; }
 .chart .bar span { position: absolute; top: -1.2rem; left: 0; right: 0; text-align: center; font: 0.65rem var(--sans); color: var(--muted); }
 
 .colophon { border-top: 3px double var(--rule); text-align: center; font: 0.85rem var(--sans); color: var(--muted); padding: 1.5rem 1rem 3rem; }
+
+/* Entry tabs: Article | History | Blame */
+.entry-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--rule); margin: -0.5rem 0 1.25rem; font: 0.9rem var(--sans); }
+.entry-tabs a, .entry-tabs strong { padding: 0.45rem 0.9rem; border: 1px solid transparent; border-bottom: none; border-radius: 4px 4px 0 0; margin-bottom: -1px; text-decoration: none; }
+.entry-tabs a { color: var(--muted); }
+.entry-tabs a:hover { color: var(--ink); }
+.entry-tabs strong { color: var(--ink); background: var(--paper); border-color: var(--rule); font-weight: 600; }
+
+/* History */
+.table-scroll { overflow-x: auto; }
+.history { border-collapse: collapse; width: 100%; font: 0.88rem/1.45 var(--sans); }
+.history th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--rule); padding: 0.35rem 0.5rem; }
+.history td { border-bottom: 1px dotted var(--rule); padding: 0.45rem 0.5rem; vertical-align: top; }
+.history .rev-date, .history .rev-links, .history .rev-size { white-space: nowrap; }
+.plus { color: #2e7d4f; font-variant-numeric: tabular-nums; }
+.minus { color: #b4441f; font-variant-numeric: tabular-nums; }
+.rev-meta, .rev-nav, .file-tabs { font: 0.9rem var(--sans); color: var(--muted); }
+
+/* Diff */
+.diff-file h2 { font: 600 1rem var(--mono); border: none; margin: 1.5rem 0 0.4rem; }
+.diff-file h2 small { font: 0.75rem var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 0.4rem; }
+.diff, .blame { border-collapse: collapse; width: 100%; font: 0.8rem/1.5 var(--mono); background: var(--card); border: 1px solid var(--rule); }
+.diff td, .blame td { padding: 0 0.5rem; vertical-align: top; }
+.diff .code, .blame .code { white-space: pre-wrap; word-break: break-word; width: 100%; }
+.diff .ln, .blame .ln { color: var(--muted); text-align: right; user-select: none; border-right: 1px solid var(--rule); min-width: 2.5em; }
+.diff .add { background: rgba(46, 125, 79, 0.13); }
+.diff .del { background: rgba(180, 68, 31, 0.13); }
+.diff .mark { display: inline-block; width: 1.1em; color: var(--muted); user-select: none; }
+.diff .hunk-header td { color: var(--muted); background: rgba(107, 101, 90, 0.08); padding: 0.15rem 0.5rem; }
+
+/* Blame */
+.blame .who { font: 0.78rem/1.4 var(--sans); white-space: nowrap; border-right: 1px solid var(--rule); padding: 0.25rem 0.6rem; border-left: 4px solid var(--accent); min-width: 11rem; }
+.blame .who .hint { font-size: 0.72rem; }
+.blame .block-start td { border-top: 1px solid var(--rule); }
+.blame .age-0 { border-left-color: rgba(180, 68, 31, 1); }
+.blame .age-1 { border-left-color: rgba(180, 68, 31, 0.75); }
+.blame .age-2 { border-left-color: rgba(180, 68, 31, 0.5); }
+.blame .age-3 { border-left-color: rgba(180, 68, 31, 0.3); }
+.blame .age-4 { border-left-color: rgba(180, 68, 31, 0.15); }
+main:has(.entry.wide) { max-width: 60rem; }
