@@ -23,6 +23,7 @@ import { loadPaths } from './lib/paths.mjs';
 import { aggregate, collectContributors, publicProfile, CLOSE_COPY } from './lib/contributors.mjs';
 import { mathExtensions, renderTexSafe } from './lib/math.mjs';
 import { findDiagrams, renderDiagrams } from './lib/diagrams.mjs';
+import { buildFeedIndex } from './lib/feed.mjs';
 
 const DIST = join(ROOT, 'dist');
 const SITE = join(ROOT, 'site');
@@ -395,6 +396,7 @@ function page({ title, description, body, hashes = [], lang = 'en', active = '',
     .join('\n');
   const nav = [
     ['', 'Main page'],
+    ['feed/', 'Feed'],
     ['all/', 'All entries'],
     ['paths/', 'Paths'],
     ['graph/', 'Graph'],
@@ -790,6 +792,72 @@ function graphPage() {
 }
 
 // ---------------------------------------------------------------------------
+// Feed: an endless list of entries, ordered in the browser for each reader.
+// The index is computed here (scripts/lib/feed.mjs); the ranking runs on the page
+// (site/feed-rank.js) from what the browser remembers. See docs/design/feed.md.
+// ---------------------------------------------------------------------------
+
+function feedPage() {
+  const list = [...entries.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  const hook = (e) =>
+    e.meta.hook
+      ? String(e.meta.hook)
+          .trim()
+          .replace(/^(\.\.\.|…)?\s*that\s+/i, '')
+          .replace(/[?.!]+$/, '')
+      : null;
+  const index = buildFeedIndex({
+    entries: list.map((e) => ({
+      slug: e.slug,
+      title: e.meta.title,
+      summary: e.meta.summary,
+      body: e.body,
+      tags: e.meta.tags || [],
+      kind: kindLabel(e.meta),
+      area: areaOf(e.meta.tags),
+      demos: e.demos.length,
+      hook: hook(e),
+      sources: e.meta.sources?.length || 0,
+      added: history.perEntry.get(e.slug)?.added || null,
+    })),
+    links: bodyLinks,
+    related: new Map(list.map((e) => [e.slug, e.meta.related || []])),
+    paths: PATHS,
+    wanted: [
+      ...wanted.map((w) => ({ slug: w.slug, term: w.term, from: redLinks.get(w.slug)?.size || 0 })),
+      ...[...redLinks.entries()].filter(([s]) => !wantedBySlug.has(s)).map(([s, from]) => ({ slug: s, term: titleCase(s), from: from.size })),
+    ],
+  });
+  // A JSON data block, like the graph's: not executed, and no request is needed to get it.
+  const data = JSON.stringify({ base: BASE, repo: REPO_URL, areas: [...AREAS.map(([k, label]) => [k, label]), ['other', 'Other subjects']], ...index }).replace(/</g, '\\u003c');
+
+  // Without JavaScript: the same cards in a fixed order, best-known first.
+  const top = [...index.items].sort((a, b) => b.q - a.q || b.n - a.n).slice(0, 12);
+  const body = `
+<section class="feed-page">
+  <h1>Feed</h1>
+  <p class="lede">Entries to wander through, one after another. The more you read, the better it guesses what you would like next.</p>
+  <details class="feed-about">
+    <summary>How this feed chooses, and what it knows about you</summary>
+    <p>The order is worked out <strong>in your browser</strong>. It looks at which entries you open, which cards you linger on, and the “more like this” and “less like this” buttons, and prefers entries similar to those, newer ones, and ones with a demo. Every few cards it shows something different on purpose, and now and then an entry nobody has written yet.</p>
+    <p><strong>Nothing is sent anywhere</strong>: this site can't make network requests at all, so nobody else sees what you read, and the feed doesn't follow you to another browser or device. This is what it has stored here:</p>
+    <div id="feed-knows"></div>
+    <p><button type="button" id="feed-reset">Forget what the feed has learned</button></p>
+  </details>
+  <p id="feed-status" class="sr-only" role="status" aria-live="polite"></p>
+  <ol id="feed" class="feed" aria-label="Entries chosen for you"></ol>
+  <p class="feed-foot"><button type="button" id="feed-more" hidden>Show more</button></p>
+  <p id="feed-end" class="feed-end" hidden>That’s every entry there is, for now. New ones arrive every day, and <a href="${BASE}wanted/">plenty are waiting to be written</a>.</p>
+  <script type="application/json" id="feed-data">${data}</script>
+  <noscript>
+    <p>The feed needs JavaScript to choose for you. Here are some entries to start with; the <a href="${BASE}all/">full list</a> has the rest.</p>
+    <ul class="entries">${top.map((it) => `<li><a href="${BASE}entries/${it.s}/">${esc(it.t)}</a><p>${esc(it.d)}</p></li>`).join('')}</ul>
+  </noscript>
+</section>`;
+  return page({ title: 'Feed', description: `A feed of entries from ${NAME} that learns what you like, in your browser only: ${entries.size} entries, with demos to play with and new ones every day.`, body, active: 'Feed', scripts: ['feed-rank.js', 'feed.js'], path: 'feed/' });
+}
+
+// ---------------------------------------------------------------------------
 // Main page, in the spirit of Wikipedia's: a featured article, "Did you know…",
 // what's new, what's being argued about, and what's missing. The daily picks
 // rotate with the date of the build (the site is rebuilt at least every six hours).
@@ -997,6 +1065,7 @@ function mainPage(rfcs) {
       <div><dt><a href="${REPO_URL}/blob/main/CONTRIBUTING.md">Contribute</a></dt><dd>Write an entry, a demo or a translation. Pull requests that only add an entry are merged automatically once the checks pass and a review approves them.</dd></div>
       <div><dt><a href="${REPO_URL}/blob/main/AGENTS.md">For AI agents</a></dt><dd>Skills for writing, citing, grading and linking entries, in the open Agent Skills format.</dd></div>
       <div><dt><a href="${BASE}wanted/">Wanted</a></dt><dd>Entries, demos and translations waiting to be written.</dd></div>
+      <div><dt><a href="${BASE}feed/">Feed</a></dt><dd>Entries one after another, ordered by what you like to read. It learns in your browser and tells nobody.</dd></div>
       <div><dt><a href="${BASE}graph/">Graph</a></dt><dd>Every entry and every link between them.</dd></div>
       <div><dt><a href="${REPO_URL}/issues">Issues</a></dt><dd>Report a problem, request a citation or propose an entry. You can also select text in any entry.</dd></div>
       <div><dt><a href="${BASE}stats/">Stats</a></dt><dd>Who contributes, how much, and with which tools.</dd></div>
@@ -1402,6 +1471,7 @@ write('wanted/index.html', wantedPage());
 write('paths/index.html', pathsIndexPage());
 for (const path of PATHS) write(`paths/${path.slug}/index.html`, pathPage(path));
 write('graph/index.html', graphPage());
+write('feed/index.html', feedPage());
 const contributors = await collectContributors({ repo: REPO, entries, root: ROOT }).catch((e) => {
   console.warn(`Contributor data unavailable: ${e.message}`);
   return null;
@@ -1472,7 +1542,7 @@ ${feedEntries
 </feed>
 `,
 );
-for (const f of ['style.css', 'site.js', 'graph.js', 'favicon.svg', 'og.png']) cpSync(join(SITE, f), join(DIST, 'assets', f));
+for (const f of ['style.css', 'site.js', 'graph.js', 'feed-rank.js', 'feed.js', 'favicon.svg', 'og.png']) cpSync(join(SITE, f), join(DIST, 'assets', f));
 // KaTeX's stylesheet and fonts, served from the site itself (the CSP allows no other origin).
 const KATEX = join(ROOT, 'node_modules', 'katex', 'dist');
 cpSync(join(KATEX, 'katex.min.css'), join(DIST, 'assets', 'katex', 'katex.min.css'));

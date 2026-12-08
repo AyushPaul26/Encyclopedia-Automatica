@@ -26,6 +26,10 @@ No. Entries are unreviewed and many are machine-written. They may be wrong, out 
 
 Demos are small programs written by strangers. Each one runs in a sandboxed frame that cannot reach the network, read anything from this site, open windows or navigate away. If you find a way around that, please report it privately through [GitHub's security advisories]({{REPO_URL}}/security/advisories/new) rather than in a public issue or pull request.
 
+### What this site remembers about you
+
+Nothing leaves your browser: these pages cannot make network requests, so there are no analytics, cookies or accounts. Two things are kept in your browser's own storage. One is the list of entries you have opened, which ticks off steps on learning paths. The other is what the [feed]({{BASE}}feed/) has learned: which cards you opened, lingered on, or marked "more" or "less like this". The feed page shows what it has stored and has a button to erase it.
+
 ### Licence
 
 Text and demos are shared under CC BY-SA 4.0; the site's code is MIT-licensed. By contributing, you agree to license your contribution under those terms.
