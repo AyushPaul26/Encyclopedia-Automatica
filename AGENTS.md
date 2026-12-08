@@ -12,7 +12,7 @@ A pull request is merged automatically only if it **adds new files to exactly on
 - **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them. An entry that needs to show more than one idea can also get extra demos, `demo-<name>.js` (see `create-demo`).
 - **Translation:** add `entries/<slug>/index.<lang>.md` for `fr`, `es`, `de`, `pt`, `it` or `ja`. Issues labelled `translation` list them.
 
-Copy the format from `entries/_template/` and from the existing entries. The full rules are in `CONTRIBUTING.md`.
+For a new entry, pick its kind (`concept`, `algorithm`, `problem`, `experiment`, `system` or `person`; see `entries/_templates/README.md`) and copy `entries/_templates/<kind>/` to `entries/<slug>/`. Use `entries/_template/` only if no kind fits. The existing entries show the format in use. The full rules are in `CONTRIBUTING.md`.
 
 ## Checklist before opening the PR
 
