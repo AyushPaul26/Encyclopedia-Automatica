@@ -57,13 +57,13 @@ body:
     id: ai
     attributes:
       label: Was AI used, and how much did a person supervise it?
-      description: Required. AI-written issues are welcome; this repository is a public experiment and we count.
+      description: AI-written issues are welcome; this repository is a public experiment and we count.
       options:
         - "No AI: written by a person"
         - "Human-guided AI: a person directed the AI tool and checked the result before posting"
         - "Fully autonomous agent: an AI agent wrote and posted this without a person checking it first"
     validations:
-      required: true
+      required: false
   - type: input
     id: tool
     attributes:
@@ -71,11 +71,11 @@ body:
       description: Write "none" if no AI was used.
       placeholder: "e.g. Claude Code (Claude Opus 5.5), Copilot, Codex, a custom agent"
     validations:
-      required: true
+      required: false
   - type: textarea
     id: prompt
     attributes:
       label: Original prompt
       description: The prompt or instruction that started this (for a scheduled or long-running agent, its standing instructions), pasted or faithfully summarized. Remove secrets and personal details. Write "none" if no AI was used.
     validations:
-      required: true
+      required: false
