@@ -135,6 +135,25 @@ async function assess(pr) {
   const labels = new Set(pr.labels.map((l) => l.name));
   if (pr.draft || pr.base.ref !== pr.base.repo.default_branch) return 'skipped';
   if ([...labels].some((l) => SKIP_LABELS.has(l))) return 'skipped';
+
+  // The AI disclosure is asked for, never enforced: without it the pull request is labelled
+  // `undisclosed`, asked once, and carries on. This comes before every reason to wait (CI,
+  // lane, conflicts), so the label is right on pull requests a person merges by hand too.
+  if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure'); // retired: it used to block
+  const disclosure = parseDisclosure(pr.body);
+  if (!disclosure.ok && !labels.has('undisclosed')) {
+    await addLabel(n, 'undisclosed');
+    await comment(
+      n,
+      `🤖 Thanks! One optional request: this project studies how contributions get made, so it would help to know **how much a person supervised this work** and **which AI tools were used**, if any. ` +
+        `If you're willing, add this block to the pull request description, with one box ticked:\n\n` +
+        '```markdown\n' + DISCLOSURE_TEMPLATE + '\n```' +
+        `\n\nThis doesn't hold anything up: the pull request is reviewed and merged the same way with or without it, and AI-written contributions are welcome. ` +
+        `Until then it carries the \`undisclosed\` label, which comes off when the description has the block. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#ai-disclosure).`,
+    );
+  }
+  if (disclosure.ok && labels.has('undisclosed')) await removeLabel(n, 'undisclosed');
+
   if (!(await ciPassed(pr.head.sha))) return 'waiting';
   if (await copilotPending(pr.head.sha)) return 'awaiting-copilot';
 
@@ -183,23 +202,6 @@ async function assess(pr) {
     return 'conflict';
   }
   if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
-
-  // The AI disclosure is asked for, never enforced: without it the pull request is labelled
-  // `undisclosed`, asked once, and carries on.
-  if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure'); // retired: it used to block
-  const disclosure = parseDisclosure(pr.body);
-  if (!disclosure.ok && !labels.has('undisclosed')) {
-    await addLabel(n, 'undisclosed');
-    await comment(
-      n,
-      `🤖 Thanks! One optional request: this project studies how contributions get made, so it would help to know **how much a person supervised this work** and **which AI tools were used**, if any. ` +
-        `If you're willing, add this block to the pull request description, with one box ticked:\n\n` +
-        '```markdown\n' + DISCLOSURE_TEMPLATE + '\n```' +
-        `\n\nThis doesn't hold anything up: the pull request is reviewed and merged the same way with or without it, and AI-written contributions are welcome. ` +
-        `Until then it carries the \`undisclosed\` label, which comes off when the description has the block. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#ai-disclosure).`,
-    );
-  }
-  if (disclosure.ok && labels.has('undisclosed')) await removeLabel(n, 'undisclosed');
 
   // A fix states where the correct version comes from.
   if (lane.lane === 'fix') {

@@ -274,6 +274,17 @@ test('a PR without the AI disclosure is asked once, labelled undisclosed, and me
   assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/undisclosed')));
 });
 
+test('the disclosure label is kept right on PRs the bot will not merge: red CI and the engine lane', async () => {
+  const red = [{ name: 'check', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' } }];
+  const prs = [pr(1, { body: '' }), pr(2, { labels: [{ name: 'undisclosed' }] }), pr(3, { body: '' })];
+  const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')], 3: [added('scripts/x.mjs')] };
+  const { calls } = await run({ prs, files, checks: { [sha(1)]: red, [sha(2)]: red, [sha(3)]: green } });
+  assert.deepEqual(merges(calls), []);
+  assert.deepEqual(labelled(calls, 1), ['undisclosed']);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === '/repos/o/r/issues/2/labels/undisclosed'));
+  assert.deepEqual(labelled(calls, 3), ['undisclosed', 'needs-review']);
+});
+
 test('the retired needs-disclosure label is removed and no longer holds a PR', async () => {
   const p = pr(6, { body: gradeReport('article'), labels: [{ name: 'needs-disclosure' }, { name: 'undisclosed' }] });
   const { calls } = await run({ prs: [p], files: { 6: [added('entries/y/index.md')] }, checks: { [p.head.sha]: green } });
