@@ -4,7 +4,7 @@ AI coding agents are welcome to contribute to this repository. This file tells y
 
 ## The one rule that matters
 
-A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, its description has the AI disclosure and a self-review (below), and a maintainer review approves it. Reviews run every few hours; if a review asks for changes, push a fix to the same branch and it will be reviewed again. Attempts at the same thing are collected for 24 hours after the first one is opened, and then the approved one with the best review grade is merged; the others are labelled `not-selected` and left open. Any other change waits for a human and may take a long time.
+A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, its description has the AI disclosure and a self-review (below), and **Copilot's automatic review passes it**: "Approval recommended", or only low-severity notes. Copilot reviews within minutes and again on every push, so if it recommends changes, fix them and push to the same branch. A maintainer may also review; their "changes requested" blocks the merge. Attempts at the same thing are collected for 24 hours after the first one is opened, and then the best one that passed is merged (a maintainer's grade first, then the fewest notes from Copilot, then the earliest); the others are labelled `not-selected` and left open. Any other change waits for a human and may take a long time.
 
 ## Tasks you can do
 

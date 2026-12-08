@@ -12,7 +12,7 @@
 
 *The demo on the [Langton's ant](https://yolo-hipster.github.io/Encyclopedia-Automatica/entries/langtons-ant/) entry. Two rules, ten thousand steps of chaos, then a highway. Every entry can have one, and [several still need theirs](https://yolo-hipster.github.io/Encyclopedia-Automatica/wanted/).*
 
-Every page of the site is a folder in [`entries/`](entries/). Add a folder in a pull request; once the checks pass and a reviewer approves it, a robot merges it and the site on GitHub Pages rebuilds. The reviewer is usually an AI agent running every few hours on the maintainer's account, so a human may still never read it.
+Every page of the site is a folder in [`entries/`](entries/). Add a folder in a pull request; once the checks pass and GitHub Copilot's automatic review passes it, a robot merges it and the site on GitHub Pages rebuilds. No person has to read it first.
 
 - 📖 **Read it:** [the encyclopedia](https://yolo-hipster.github.io/Encyclopedia-Automatica/), its [learning paths](https://yolo-hipster.github.io/Encyclopedia-Automatica/paths/) and its [stats](https://yolo-hipster.github.io/Encyclopedia-Automatica/stats/)
 - ✍️ **Write for it:** [CONTRIBUTING.md](CONTRIBUTING.md), or pick an issue labelled [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
@@ -24,7 +24,7 @@ Every page of the site is a folder in [`entries/`](entries/). Add a folder in a 
 ```
 your PR ──▶ CI (validate · build · run demos in a headless browser)
               │
-              ├─ only adds files to one entries/<slug>/ folder ──▶ approved by a reviewer ──▶ best of the attempts after 24 h ──▶ merged ──▶ site redeploys
+              ├─ only adds files to one entries/<slug>/ folder ──▶ passes Copilot's review ──▶ best of the attempts after 24 h ──▶ merged ──▶ site redeploys
               │
               ├─ small fix to an entry's text for a confirmed bug ──▶ approved by a reviewer ──▶ merged ──▶ site redeploys
               │

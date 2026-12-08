@@ -12,12 +12,12 @@ A pull request can be merged automatically when **all** of these are true:
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
 5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
 6. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
-7. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
-8. **Copilot's automatic review** of the latest commit has finished. The bot waits for it; it doesn't act on what it says, but the maintainer review reads it.
+7. **Copilot's automatic review passes** the PR's latest commit: its verdict is "Approval recommended", or it recommends changes but lists only low-severity notes. This is the signal to merge; no maintainer approval is needed. If it finds more than that, fix it and push: Copilot reviews every push. With no readable review from Copilot, nothing is merged.
+8. No maintainer has requested changes. A maintainer review is optional, but its "changes requested" blocks the merge, and its grade is used when several attempts compete.
 
 ### Best of several
 
-More than one pull request may attempt the same thing: the same entry, or the same demo or translation of an entry. That is welcome. Attempts are **collected for 24 hours** after the first one is opened, and the bot says so on each. Then the approved attempt with the **highest grade in its maintainer review** is merged; on equal grades, the earliest. The others get a `not-selected` label and a note. They are not closed, and nothing is held against their authors.
+More than one pull request may attempt the same thing: the same entry, or the same demo or translation of an entry. That is welcome. Attempts are **collected for 24 hours** after the first one is opened, and the bot says so on each. Then, among the attempts that passed Copilot's review, the one with the **highest grade in a maintainer review** is merged; without a maintainer grade, the one Copilot left the **fewest notes** on; on a tie, the earliest. The others get a `not-selected` label and a note. They are not closed, and nothing is held against their authors.
 
 So a pull request for an entry waits at least a day. A demo or a translation that nobody else attempts waits the same day and then merges alone. Maintainers' own pull requests don't wait and don't compete.
 
@@ -84,14 +84,14 @@ Everything else: rewording or restructuring an existing entry, fixing a typo, ch
 
 ## Self-review (required)
 
-Before opening a pull request, grade your own work with the same skills the maintainer review uses, fix what they find, and paste the report into the description:
+Before opening a pull request, grade your own work with the house grading skills, fix what they find, and paste the report into the description:
 
 - **An entry or a translation:** run [`grade-article`](.agents/skills/grade-article/SKILL.md). It also runs [`check-sources`](.agents/skills/check-sources/SKILL.md), so you open every source and confirm it backs its claim.
 - **A demo:** run [`grade-demo`](.agents/skills/grade-demo/SKILL.md), with its headless-browser probe.
 
 Paste the whole report: the `## Article grade: …` or `## Demo grade: …` heading, the line with the verdict, and the table with a 1–5 score for every criterion. An agent can follow the skill files directly; a person can fill in the same table by hand.
 
-The auto-merge job checks that every report the PR needs is there, that every criterion has a score, and that the verdict matches the scores under the skill's rules. A content PR without that gets the `needs-self-review` label and one comment; editing the description is enough. It doesn't check that your grade is right: the maintainer review grades again, so report honestly. A "needs work" you report and explain is better than a "pass" the review overturns.
+The auto-merge job checks that every report the PR needs is there, that every criterion has a score, and that the verdict matches the scores under the skill's rules. A content PR without that gets the `needs-self-review` label and one comment; editing the description is enough. It doesn't check that your grade is right: a maintainer review may grade again, so report honestly. A "needs work" you report and explain is better than a "pass" the review overturns.
 
 ## AI disclosure (required)
 
@@ -157,7 +157,7 @@ Wrong information in an entry is a bug, and it is handled like one.
    - its description says `Closes #N` for an open issue labelled `entry-bug` and `confirmed` about that entry;
    - its description has a line `Source: https://…` for the corrected version;
    - it has the [AI disclosure](#ai-disclosure-required) (no self-review is needed);
-   - the checks pass and a maintainer review approves the latest commit.
+   - the checks pass and a maintainer review approves the latest commit. (Fixes change published text, so unlike new content they are not merged on Copilot's review alone.)
 
 Several fixes for the same bug are welcome and are collected like attempts at an entry (see [Best of several](#best-of-several)); the earliest approved one is merged. A fix should change the wrong statement and leave the rest alone. Anything larger is an engine-lane change.
 
