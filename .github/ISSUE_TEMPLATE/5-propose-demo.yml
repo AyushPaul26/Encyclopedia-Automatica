@@ -24,12 +24,6 @@ body:
     id: controls
     attributes:
       label: What the reader can change, and what they'd see
-  - type: checkboxes
-    id: claim
-    attributes:
-      label: Claiming it?
-      options:
-        - label: I plan to build this demo myself
   - type: dropdown
     id: ai
     attributes:

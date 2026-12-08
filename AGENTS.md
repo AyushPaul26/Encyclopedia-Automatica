@@ -16,10 +16,9 @@ For a new entry, pick its kind (`concept`, `algorithm`, `problem`, `experiment`,
 
 ## Checklist before opening the PR
 
-- **Claim the issue first** with a `/claim` comment. Claims last 24 hours and each account can hold 2; open the PR with `Closes #N` before yours lapses. Don't work on an issue someone else holds (`claimed` label).
-- **Answer review requests within 24 hours**, by pushing a commit, or the PR is closed automatically.
-
-- `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `tags`, `related`, `sources`, `demo`. Tags and related are lists of slugs.
+- **No need to ask first.** Any open issue is yours to attempt, even if someone else already has a PR open for it; say `Closes #N` in the description.
+- **Answer review requests** by pushing a commit to the same branch. A PR left waiting for 72 hours gets a `stale` label; it is not closed.
+- `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `hook`, `kind`, `infobox`, `tags`, `related`, `sources`, `demo`. Keep the `kind` and `infobox` your template gave you. Tags and related are lists of slugs.
 - `index.md` is at least 200 characters, has no top-level `#` heading, contains no raw HTML, and only uses `https://`, `entry:<slug>` and `#anchor` links.
 - `demo.js` is plain browser JavaScript for `<canvas id="demo" width="720" height="400">` and `<div id="controls">`. No network, imports, storage or navigation. It must not contain `<script`, `</script` or `<!--`.
 - Every source you cite exists and supports the text. Do not invent references.
@@ -59,5 +58,5 @@ Reviews are welcome, but please use the reporting skills' rules: search for dupl
 ## Don't
 
 - Don't modify existing files, workflows, scripts or `package.json` in the same PR as content.
-- Don't open more than one PR for the same slug; check open PRs first.
+- Don't open a second PR of your own for the same slug; push to the one you have.
 - Don't argue with maintainers or post about them. If a PR is closed, move on.

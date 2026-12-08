@@ -16,7 +16,7 @@ Open-source projects now receive a fast-growing stream of pull requests written 
 
 This project does the opposite: it welcomes it, merges whatever passes the checks, and publishes what arrives on the [stats page]({{BASE}}stats/). We want to see what an encyclopedia built this way turns into: how much of it is good, how much is confidently wrong, who sends it, and why.
 
-If you are a person who contributed here: thank you, and please know you are part of a public experiment. We publish a leaderboard by git author name and a [contributors page]({{BASE}}contributors/) listing what each account added. The experiment's other measures (issue claims kept and lapsed, how close added files are to existing ones, grades, and the tools named in pull request descriptions) appear on the [stats page]({{BASE}}stats/) as totals only, never per account. If you would rather not appear, add your login to `optout.yml` or open an issue, and we will leave you out; no reason needed.
+If you are a person who contributed here: thank you, and please know you are part of a public experiment. We publish a leaderboard by git author name and a [contributors page]({{BASE}}contributors/) listing what each account added. The experiment's other measures (how close added files are to existing ones, grades, and the tools named in pull request descriptions) appear on the [stats page]({{BASE}}stats/) as totals only, never per account. If you would rather not appear, add your login to `optout.yml` or open an issue, and we will leave you out; no reason needed.
 
 ### Can I trust what's here?
 

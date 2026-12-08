@@ -1,0 +1,41 @@
+# Labels pull requests that have waited 72 hours for their author (requested changes, a
+# missing AI disclosure or self-review). It never closes anything.
+#
+# Security notes:
+# - schedule and workflow_dispatch always run this file and the scripts as they are on main.
+#   Reviews and labels are read as data; no PR code is checked out or run.
+# - No packages are installed (scripts/stale.mjs has no dependencies).
+name: Stale
+
+on:
+  schedule:
+    - cron: '33 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: stale
+  cancel-in-progress: false
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - run: node scripts/stale.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

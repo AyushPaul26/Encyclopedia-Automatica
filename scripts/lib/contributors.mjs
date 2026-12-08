@@ -3,7 +3,7 @@
 // Everything here comes from public GitHub data and the repository itself. The site
 // publishes it two ways, and nothing else:
 //   - publicProfile(): what each account added, for the Contributors page (a thank-you).
-//   - aggregate(): claims, removals, similarity and grades summed over all outside
+//   - aggregate(): removals, similarity and grades summed over all outside
 //     accounts, for the Stats page. These are never shown per account.
 // Accounts listed in optout.yml are left out of both.
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,9 +13,8 @@ import { github } from './github.mjs';
 import { normalizeCode, normalizeText, shingles, similarity } from './duplicates.mjs';
 
 export const TOOLS = ['Claude', 'Codex', 'Copilot', 'Cursor', 'Devin', 'Gemini', 'OpenClaw', 'Aider', 'Jules'];
-// Comments that claim an issue: "I'd like to work on this", "can I take this?", "please assign me", …
-import { CLAIM_RE, CLAIM_TTL_HOURS, LINK_RE } from './claims.mjs';
-export { CLAIM_RE, LINK_RE };
+import { LINK_RE } from './stale.mjs';
+export { LINK_RE };
 const VERDICT_RE = /Verdict:\s*\**\s*(pass|needs work|fail)/i;
 
 const median = (xs) => {
@@ -58,9 +57,8 @@ export async function collectContributors({ repo, entries, root, token = process
   const gh = github(token);
   const owner = repo.split('/')[0].toLowerCase();
   const optout = readOptOut(root);
-  const [prs, comments, gradeIssues] = await Promise.all([
+  const [prs, gradeIssues] = await Promise.all([
     gh.all(`/repos/${repo}/pulls?state=all&sort=created&direction=asc`),
-    gh.all(`/repos/${repo}/issues/comments?sort=created&direction=asc`),
     gh.all(`/repos/${repo}/issues?state=all&labels=article-quality`).then(async (a) => [...a, ...(await gh.all(`/repos/${repo}/issues?state=all&labels=demo-quality`))]),
   ]);
 
@@ -68,7 +66,7 @@ export async function collectContributors({ repo, entries, root, token = process
   const acct = (login) => {
     const key = login.toLowerCase();
     if (!accounts.has(key)) {
-      accounts.set(key, { login, prs: [], claims: [], files: [], grades: { pass: 0, 'needs work': 0, fail: 0 }, tools: new Set() });
+      accounts.set(key, { login, prs: [], files: [], grades: { pass: 0, 'needs work': 0, fail: 0 }, tools: new Set() });
     }
     return accounts.get(key);
   };
@@ -99,43 +97,6 @@ export async function collectContributors({ repo, entries, root, token = process
     }
   }
 
-  // Claims: comments on issues saying "I'll work on this", and whether a PR followed. A PR
-  // answers a claim if it says "Closes #N", or if its title names the issue's topic.
-  const issueTitles = new Map();
-  const topicOf = async (n) => {
-    if (!issueTitles.has(n)) {
-      try {
-        issueTitles.set(n, String((await gh.get(`/repos/${repo}/issues/${n}`)).title || ''));
-      } catch {
-        issueTitles.set(n, '');
-      }
-    }
-    return issueTitles.get(n).replace(/^[^:]*:\s*/, '').trim().toLowerCase();
-  };
-  const claimedBy = new Map(); // issue -> [{ login, at }]
-  for (const c of comments) {
-    if (!isPerson(c.user) || !CLAIM_RE.test(c.body || '')) continue;
-    const issue = Number(/\/issues\/(\d+)$/.exec(c.issue_url)?.[1]);
-    if (prs.some((p) => p.number === issue)) continue; // a comment on a PR, not an issue
-    const a = acct(c.user.login);
-    if (a.claims.some((x) => x.issue === issue)) continue;
-    const topic = await topicOf(issue);
-    const pr = a.prs.find((p) => p.created >= c.created_at && (p.linked.includes(issue) || (topic.length > 3 && prs.find((x) => x.number === p.number)?.title.toLowerCase().includes(topic))));
-    a.claims.push({ issue, at: c.created_at, pr: pr?.number || null, hoursToPR: pr ? hours(c.created_at, pr.created) : null });
-    claimedBy.set(issue, [...(claimedBy.get(issue) || []), { login: c.user.login.toLowerCase(), at: c.created_at }]);
-  }
-  // PRs for an issue someone else had already claimed.
-  for (const a of accounts.values()) {
-    for (const p of a.prs) {
-      const issues = new Set(p.linked);
-      for (const [issue] of claimedBy) {
-        const topic = await topicOf(issue);
-        if (topic.length > 3 && prs.find((x) => x.number === p.number)?.title.toLowerCase().includes(topic)) issues.add(issue);
-      }
-      p.onOthersClaim = [...issues].some((i) => (claimedBy.get(i) || []).some((c) => c.login !== a.login.toLowerCase() && c.at < p.created));
-    }
-  }
-
   // Grades filed against entries they added.
   for (const issue of gradeIssues) {
     const verdict = VERDICT_RE.exec(issue.body || '')?.[1]?.toLowerCase();
@@ -152,7 +113,7 @@ export async function collectContributors({ repo, entries, root, token = process
     try {
       createdAt = (await gh.get(`/users/${a.login}`)).created_at;
     } catch {}
-    const first = [...a.prs.map((p) => p.created), ...a.claims.map((c) => c.at)].sort()[0] || null;
+    const first = a.prs.map((p) => p.created).sort()[0] || null;
     const merged = a.prs.filter((p) => p.merged);
     const files = a.files.map((f) => {
       const present = entries.get(f.slug) && (f.file === 'index.md' || f.file === 'meta.yml' || (entries.get(f.slug).demos || []).some((d) => d.file === f.file) || f.file.startsWith('index.') || /\.(png|jpe?g|webp)$/.test(f.file));
@@ -175,9 +136,6 @@ export async function collectContributors({ repo, entries, root, token = process
       },
       medianHoursToMerge: median(merged.map((p) => hours(p.created, p.merged))),
       hoursToMerge: merged.map((p) => hours(p.created, p.merged)),
-      prsOnOthersClaims: a.prs.filter((p) => p.onOthersClaim).length,
-      claims: { total: a.claims.length, withPR: a.claims.filter((c) => c.pr).length, abandoned: a.claims.filter((c) => !c.pr && hours(c.at, new Date().toISOString()) > CLAIM_TTL_HOURS).length },
-      medianHoursClaimToPR: median(a.claims.filter((c) => c.hoursToPR !== null).map((c) => c.hoursToPR)),
       entries: [...new Set(files.filter((f) => f.file === 'index.md' && f.present).map((f) => f.slug))],
       entriesAdded: new Set(files.filter((f) => f.file === 'index.md').map((f) => f.slug)).size,
       filesAdded: files.length,
@@ -229,9 +187,6 @@ export function aggregate(accounts) {
     },
     // Over individual merged pull requests, so one busy account doesn't count once.
     medianHoursToMerge: median(outside.flatMap((a) => a.hoursToMerge || [])),
-    claims: { total: sum((a) => a.claims.total), withPR: sum((a) => a.claims.withPR), abandoned: sum((a) => a.claims.abandoned) },
-    medianHoursClaimToPR: median(known((a) => a.medianHoursClaimToPR)),
-    prsOnOthersClaims: sum((a) => a.prsOnOthersClaims),
     filesAdded: sum((a) => a.filesAdded),
     filesRemovedSince: sum((a) => a.filesRemovedSince.length),
     copy: { accountsMeasured: copies.length, median: median(copies), closeToCopy: copies.filter((x) => x >= CLOSE_COPY).length },
