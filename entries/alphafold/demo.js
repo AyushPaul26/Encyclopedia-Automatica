@@ -140,6 +140,7 @@ function restart() {
   st.bestPts = null;
   st.running = true;
   startRun();
+  updateResults();
   st.dirty = true;
 }
 
@@ -156,6 +157,7 @@ function advance() {
     if (st.best < 0 || V < st.runs[st.best].V) { st.best = st.runs.length - 1; st.bestPts = a.pts; }
     if (st.runs.length >= MAX_RUNS) st.running = false;
     else startRun();
+    updateResults();
   }
 }
 
@@ -167,29 +169,44 @@ function text(str, x, y, font, colour, align) {
   ctx.fillText(str, x, y);
 }
 
-const PANELS = [{ x: 10, y: 30, w: 220, h: 176 }, { x: 250, y: 30, w: 220, h: 176 }, { x: 490, y: 30, w: 220, h: 176 }];
-const UNIT = 36; // pixels per bond length
+const UNIT_WIDE = 36; // pixels per bond length
 
-function chain(p, pts, colour, width, dash, beads) {
-  const ox = p.x + p.w / 2 - 1.5 * UNIT, oy = p.y + p.h / 2 - 2 * UNIT;
+// On a phone the 720-pixel drawing is scaled down to the frame, so small text would become unreadable.
+// A narrow frame therefore gets a simpler drawing with large titles, and the numbers are in the text below.
+function isNarrow() {
+  return canvas.clientWidth > 0 && canvas.clientWidth < 520;
+}
+
+function layout() {
+  if (isNarrow()) {
+    return { narrow: true, unit: 56, titleFont: '600 26px ' + FONT, titleY: 34,
+      panels: [{ x: 5, y: 50, w: 226, h: 330 }, { x: 243, y: 50, w: 226, h: 330 }, { x: 481, y: 50, w: 226, h: 330 }] };
+  }
+  return { narrow: false, unit: UNIT_WIDE, titleFont: '600 16px ' + FONT, titleY: 20,
+    panels: [{ x: 10, y: 30, w: 220, h: 176 }, { x: 250, y: 30, w: 220, h: 176 }, { x: 490, y: 30, w: 220, h: 176 }] };
+}
+
+function chain(p, unit, pts, colour, width, dash, beads) {
+  const ox = p.x + p.w / 2 - 1.5 * unit, oy = p.y + p.h / 2 - 2 * unit;
+  const k = unit / UNIT_WIDE;
   ctx.save();
   ctx.beginPath();
   ctx.rect(p.x, p.y, p.w, p.h);
   ctx.clip();
   ctx.strokeStyle = colour;
-  ctx.lineWidth = width;
-  ctx.setLineDash(dash);
+  ctx.lineWidth = width * k;
+  ctx.setLineDash(dash.map((d) => d * k));
   ctx.beginPath();
-  pts.forEach((q, i) => (i ? ctx.lineTo(ox + q[0] * UNIT, oy + q[1] * UNIT) : ctx.moveTo(ox + q[0] * UNIT, oy + q[1] * UNIT)));
+  pts.forEach((q, i) => (i ? ctx.lineTo(ox + q[0] * unit, oy + q[1] * unit) : ctx.moveTo(ox + q[0] * unit, oy + q[1] * unit)));
   ctx.stroke();
   ctx.setLineDash([]);
   if (beads) {
     ctx.fillStyle = colour;
     pts.forEach((q, i) => {
-      const x = ox + q[0] * UNIT, y = oy + q[1] * UNIT;
+      const x = ox + q[0] * unit, y = oy + q[1] * unit;
       ctx.beginPath();
-      if (i === 0) ctx.rect(x - 6, y - 6, 12, 12); // the first bead is a square, so a mirror image is visible
-      else ctx.arc(x, y, 4.5, 0, 2 * Math.PI);
+      if (i === 0) ctx.rect(x - 6 * k, y - 6 * k, 12 * k, 12 * k); // the first bead is a square, so a mirror image is visible
+      else ctx.arc(x, y, 4.5 * k, 0, 2 * Math.PI);
       ctx.fill();
     });
   }
@@ -197,77 +214,98 @@ function chain(p, pts, colour, width, dash, beads) {
 }
 
 function draw() {
+  const L = layout();
+  const P = L.panels;
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
-  PANELS.forEach((p) => {
+  P.forEach((p) => {
     ctx.strokeStyle = RULE;
     ctx.lineWidth = 1;
     ctx.strokeRect(p.x, p.y, p.w, p.h);
   });
-  const titles = ['Target (hidden)', 'Latest run', 'Lowest V so far'];
-  titles.forEach((t, i) => text(t, PANELS[i].x, 20, '600 14px ' + FONT, INK));
+  ['Target (hidden)', 'Latest run', 'Lowest V so far'].forEach((t, i) => text(t, P[i].x, L.titleY, L.titleFont, INK));
 
-  chain(PANELS[0], TARGET, INK, 2.5, [], true);
+  chain(P[0], L.unit, TARGET, INK, 2.5, [], true);
   if (st.curPts) {
-    chain(PANELS[1], TARGET, RULE, 2, [5, 4], false);
-    chain(PANELS[1], st.curPts, RUST, 2.5, [], true);
+    chain(P[1], L.unit, TARGET, RULE, 2, [5, 4], false);
+    chain(P[1], L.unit, st.curPts, RUST, 2.5, [], true);
   }
   if (st.bestPts) {
-    chain(PANELS[2], TARGET, RULE, 2, [5, 4], false);
-    chain(PANELS[2], st.bestPts, TEAL, 2.5, [], true);
-  } else {
-    text('waiting for the first run', PANELS[2].x + PANELS[2].w / 2, PANELS[2].y + PANELS[2].h / 2, '14px ' + FONT, MUTED, 'center');
+    chain(P[2], L.unit, TARGET, RULE, 2, [5, 4], false);
+    chain(P[2], L.unit, st.bestPts, TEAL, 2.5, [], true);
   }
 
+  if (!L.narrow) {
+    text('20 beads; square = first bead', P[0].x, 228, '14px ' + FONT, MUTED);
+    if (st.best >= 0) {
+      const b = st.runs[st.best];
+      text(`V = ${b.V.toFixed(1)}, RMSD = ${b.rmsd.toFixed(2)}`, P[2].x, 228, '14px ' + FONT, TEAL);
+    }
+
+    // Scatter: the final V of each finished run against how far its shape is from the target.
+    const S = { x: 66, y: 258, w: 620, h: 86 };
+    const vmax = Math.max(1, ...st.runs.map((r) => r.V)) * 1.05, RMAX = 1.5;
+    ctx.strokeStyle = RULE;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(S.x, S.y, S.w, S.h);
+    text('circle: a finished run, diamond: lowest V', S.x + S.w, 248, '14px ' + FONT, MUTED, 'right');
+    text('1.5', S.x - 6, S.y + 12, '14px ' + FONT, MUTED, 'right');
+    text('0', S.x - 6, S.y + S.h, '14px ' + FONT, MUTED, 'right');
+    text('0', S.x, S.y + S.h + 17, '14px ' + FONT, MUTED, 'center');
+    text(vmax.toFixed(0), S.x + S.w, S.y + S.h + 17, '14px ' + FONT, MUTED, 'right');
+    text('final V of each run', S.x + S.w / 2, S.y + S.h + 38, '14px ' + FONT, INK, 'center');
+    ctx.save();
+    ctx.translate(14, S.y + S.h / 2 + 6);
+    ctx.rotate(-Math.PI / 2);
+    text('RMSD', 0, 0, '14px ' + FONT, INK, 'center');
+    ctx.restore();
+    st.runs.forEach((r, i) => {
+      const x = S.x + (r.V / vmax) * S.w, y = S.y + S.h - (Math.min(r.rmsd, RMAX) / RMAX) * S.h;
+      ctx.beginPath();
+      if (i === st.best) {
+        ctx.fillStyle = TEAL;
+        ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.strokeStyle = MUTED;
+        ctx.stroke();
+      }
+    });
+  }
+  st.dirty = false;
+}
+
+// ---------- Results as text (screen readers, and readable on phones) ----------
+// Rebuilt when a run finishes or the search restarts, never on every animation frame.
+const results = document.createElement('div');
+results.setAttribute('role', 'group');
+results.setAttribute('aria-label', 'Search results');
+results.style.cssText = 'flex-basis:100%;font-size:15px;line-height:1.45';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', 'Three drawings of a 20-bead chain: the hidden target, the latest search run and the run with the lowest potential V so far, and a chart of each finished run. The same numbers are in the text below.');
+
+function updateResults() {
   const done = st.runs.length;
-  text('20 beads; square = first bead', PANELS[0].x, 228, '14px ' + FONT, MUTED);
-  text(st.running ? `run ${done + 1} of ${MAX_RUNS}, step ${st.step}` : `all ${MAX_RUNS} runs done`, PANELS[1].x, 228, '14px ' + FONT, MUTED);
+  const lines = [];
+  lines.push(`Prediction error ${st.err.toFixed(2)} bond lengths per predicted distance. ${done} of ${MAX_RUNS} runs finished${st.running ? '' : ', so the search is complete'}.`);
   if (st.best >= 0) {
     const b = st.runs[st.best];
-    text(`V = ${b.V.toFixed(1)}, RMSD = ${b.rmsd.toFixed(2)}`, PANELS[2].x, 228, '14px ' + FONT, TEAL);
+    lines.push(`Lowest potential V so far: ${b.V.toFixed(1)}, with an RMSD of ${b.rmsd.toFixed(2)} from the target (in bond lengths, mirror image allowed).`);
+    const limit = b.V * 1.05 + 0.5;
+    const other = st.runs.filter((r) => r.V > limit);
+    const range = (vals, nd) => {
+      const lo = Math.min(...vals).toFixed(nd), hi = Math.max(...vals).toFixed(nd);
+      return lo === hi ? lo : `${lo} to ${hi}`;
+    };
+    let line = `${done - other.length} of ${done} finished runs ended within 5 percent (plus 0.5) of that V.`;
+    if (other.length) line += ` ${other.length} ended higher, stuck in a poorer fold: V ${range(other.map((r) => r.V), 1)}, RMSD ${range(other.map((r) => r.rmsd), 2)}.`;
+    lines.push(line);
+  } else {
+    lines.push('The first run is still descending.');
   }
-
-  // Scatter: the final V of each finished run against how far its shape is from the target.
-  const S = { x: 66, y: 252, w: 330, h: 90 };
-  const vmax = Math.max(1, ...st.runs.map((r) => r.V)) * 1.05, RMAX = 1.5;
-  ctx.strokeStyle = RULE;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(S.x, S.y, S.w, S.h);
-  text('1.5', S.x - 6, S.y + 12, '14px ' + FONT, MUTED, 'right');
-  text('0', S.x - 6, S.y + S.h, '14px ' + FONT, MUTED, 'right');
-  text('0', S.x, S.y + S.h + 17, '14px ' + FONT, MUTED, 'center');
-  text(vmax.toFixed(0), S.x + S.w, S.y + S.h + 17, '14px ' + FONT, MUTED, 'right');
-  text('final V of each run', S.x + S.w / 2, S.y + S.h + 38, '14px ' + FONT, INK, 'center');
-  ctx.save();
-  ctx.translate(14, S.y + S.h / 2 + 6);
-  ctx.rotate(-Math.PI / 2);
-  text('RMSD', 0, 0, '14px ' + FONT, INK, 'center');
-  ctx.restore();
-  st.runs.forEach((r, i) => {
-    const x = S.x + (r.V / vmax) * S.w, y = S.y + S.h - (Math.min(r.rmsd, RMAX) / RMAX) * S.h;
-    ctx.beginPath();
-    if (i === st.best) {
-      ctx.fillStyle = TEAL;
-      ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.arc(x, y, 4, 0, 2 * Math.PI);
-      ctx.strokeStyle = MUTED;
-      ctx.stroke();
-    }
-  });
-
-  // Summary on the right.
-  const X = 440;
-  text(`Prediction error: ${st.err.toFixed(2)}`, X, 268, '600 14px ' + FONT, INK);
-  text('(bond lengths, per distance)', X, 286, '14px ' + FONT, MUTED);
-  text('circle: a run, diamond: lowest V', X, 312, '14px ' + FONT, MUTED);
-  if (st.best >= 0) {
-    const near = st.runs.filter((r) => r.V <= st.runs[st.best].V * 1.05 + 0.5).length;
-    text(`${near} of ${done} runs end near the lowest V`, X, 336, '14px ' + FONT, INK);
-  }
-  text('Toy: 2D, squared error', X, 360, '14px ' + FONT, MUTED);
-  st.dirty = false;
+  lines.push('Toy model: a 20-bead chain in 2D, squared error instead of learned distance distributions. The square marks the first bead.');
+  results.replaceChildren(...lines.map((l) => { const p = document.createElement('p'); p.style.margin = '0.15rem 0'; p.textContent = l; return p; }));
 }
 
 // ---------- Controls ----------
@@ -293,13 +331,16 @@ pauseBtn.addEventListener('click', () => {
   paused = !paused;
   pauseBtn.textContent = paused ? 'Resume' : 'Pause';
 });
-controls.append(el('label', {}, 'Prediction error ', errIn, ' ', errOut), restartBtn, pauseBtn);
+controls.append(el('label', {}, 'Prediction error ', errIn, ' ', errOut), restartBtn, pauseBtn, results);
+
+addEventListener('resize', () => { st.dirty = true; });
 
 // ---------- Loop ----------
 function tick() {
   if (waiting && innerWidth) {
     waiting = false;
     controls.style.display = '';
+    st.dirty = true;
   }
   if (st.running && !paused) {
     advance();
