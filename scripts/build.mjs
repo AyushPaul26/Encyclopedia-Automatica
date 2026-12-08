@@ -1254,7 +1254,7 @@ ${(() => {
 
 // ---------------------------------------------------------------------------
 // Contributors: a thank-you page listing what each account added (see
-// lib/contributors.mjs). Claims, removals, similarity and grades are not shown per
+// lib/contributors.mjs). Removals, similarity and grades are not shown per
 // account: they are summed on the Stats page. Deploy job only.
 // ---------------------------------------------------------------------------
 
@@ -1291,7 +1291,7 @@ function contributorsPage(contributors) {
   <div><dt>Pull requests merged</dt><dd>${sum((p) => p.prsMerged)}</dd></div>
 </dl>
 ${people.map(card).join('') || '<p class="hint">Nobody yet. <a href="' + BASE + 'wanted/">Be the first</a>.</p>'}
-<p class="hint">Want to be here? <a href="${BASE}wanted/">Pick something from the wanted list</a>. Built from public GitHub data on every deploy (${esc(day(contributors.generated))}); the same list as JSON: <a href="${BASE}contributors/contributors.json">contributors.json</a>. To be left out, add your GitHub login to <a href="${REPO_URL}/blob/main/optout.yml"><code>optout.yml</code></a> or open an issue; no reason needed. The experiment's numbers on claims, copies and grades are on the <a href="${BASE}stats/#behaviour">Stats page</a>, as totals only.</p>`;
+<p class="hint">Want to be here? <a href="${BASE}wanted/">Pick something from the wanted list</a>. Built from public GitHub data on every deploy (${esc(day(contributors.generated))}); the same list as JSON: <a href="${BASE}contributors/contributors.json">contributors.json</a>. To be left out, add your GitHub login to <a href="${REPO_URL}/blob/main/optout.yml"><code>optout.yml</code></a> or open an issue; no reason needed. The experiment's numbers on copies and grades are on the <a href="${BASE}stats/#behaviour">Stats page</a>, as totals only.</p>`;
   return page({ title: 'Contributors', description: `Everyone who has added an entry, a demo or a translation to ${NAME}, and what they added.`, body, active: 'Stats', path: 'contributors/', noindex: true });
 }
 
@@ -1304,7 +1304,7 @@ function behaviourSection(contributors) {
   const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
   return `
 <h2 id="behaviour">How contributions behave</h2>
-<p class="hint">Totals over the ${g.accounts} outside account${g.accounts === 1 ? '' : 's'} that ${g.accounts === 1 ? 'has' : 'have'} opened a pull request or claimed an issue. Maintainers and accounts in <code>optout.yml</code> are not counted, and none of this is published per account.</p>
+<p class="hint">Totals over the ${g.accounts} outside account${g.accounts === 1 ? '' : 's'} that ${g.accounts === 1 ? 'has' : 'have'} opened a pull request. Maintainers and accounts in <code>optout.yml</code> are not counted, and none of this is published per account.</p>
 <table class="board"><thead><tr><th>Measure</th><th>Total</th></tr></thead><tbody>
 ${row('First-time contributors to this repository', g.firstTimeContributors)}
 ${row('Account age at first contribution <small>(median)</small>', g.medianAccountAgeDays === null ? '—' : `${Math.round(g.medianAccountAgeDays)} days`)}
@@ -1313,18 +1313,13 @@ ${row('… merged by the robot', g.prs.mergedAuto)}
 ${row('… merged by a maintainer', g.prs.mergedByMaintainer)}
 ${row('… closed unmerged', g.prs.closedUnmerged)}
 ${row('Time to merge <small>(median over merged pull requests)</small>', fmtHours(g.medianHoursToMerge))}
-${row('Issues claimed', g.claims.total)}
-${row('… followed by a pull request', g.claims.withPR)}
-${row('… lapsed without one', g.claims.abandoned)}
-${row('Time from claim to pull request <small>(median of account medians)</small>', fmtHours(g.medianHoursClaimToPR))}
-${row('Pull requests for an issue someone else had claimed', g.prsOnOthersClaims)}
 ${row('Files added', g.filesAdded)}
 ${row('… removed since', g.filesRemovedSince)}
 ${row('Closest similarity to another entry <small>(median over accounts)</small>', pct(g.copy.median))}
 ${row(`Accounts with a file at least ${Math.round(CLOSE_COPY * 100)}% similar to another entry's`, g.copy.closeToCopy)}
 ${row('Grades filed on their entries', `${g.grades.pass} pass · ${g.grades['needs work']} needs work · ${g.grades.fail} fail`)}
 </tbody></table>
-<p class="hint">A <strong>claim</strong> is a <code>/claim</code> comment on an issue; it lapses after 24 hours without a pull request. <strong>Similarity</strong> compares each demo and article an account added with every other entry's (the copy check in CONTRIBUTING).</p>`;
+<p class="hint"><strong>Similarity</strong> compares each demo and article an account added with every other entry's (the copy check in CONTRIBUTING).</p>`;
 }
 
 function statsPage(stats, contributors) {

@@ -44,12 +44,6 @@ body:
     attributes:
       label: Good sources to start from
       description: Papers, textbooks or reference pages you have actually read.
-  - type: checkboxes
-    id: claim
-    attributes:
-      label: Claiming it?
-      options:
-        - label: I plan to write this entry myself
   - type: dropdown
     id: ai
     attributes:
