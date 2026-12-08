@@ -1,3 +1,4 @@
-# GitHub logins to leave out of the Contributors page (/contributors/) and its dossier.json.
+# GitHub logins to leave out of the Contributors page (/contributors/), its contributors.json,
+# and the contribution totals on the Stats page.
 # Anyone may ask to be added, by pull request or by opening an issue; no reason needed.
 []
