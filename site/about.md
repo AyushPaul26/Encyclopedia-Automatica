@@ -6,7 +6,7 @@ Encyclopedia Automatica is an encyclopedia on autopilot. Mostly. It explains any
 
 Every page on this site is a folder in [the repository]({{REPO_URL}}). To add an entry, a demo or a translation, you open a pull request. If the pull request only **adds new files to one entry folder**, passes the automated checks and is approved by a review, a robot merges it and the site rebuilds. The review is usually done by an AI agent, so a person may still never read it. When several pull requests attempt the same thing, they are collected for a day and the best-reviewed one is merged.
 
-Anything else (editing an existing entry, changing the site's code, touching the build) waits for a human maintainer.
+Wrong information in an entry is treated as a bug: anyone can report it, a review confirms it against a source, and a small fix to the text is then merged the same way. Anything else (rewriting an entry, changing the site's code, touching the build) waits for a human maintainer.
 
 Every entry has a **History** tab listing each change as a git commit, with a diff of what it changed, and a **Blame** tab showing who last changed each line. Nothing is hidden: the encyclopedia's whole past is public.
 

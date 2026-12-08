@@ -1,6 +1,6 @@
 # Contributing to Encyclopedia Automatica
 
-Thanks for writing for the encyclopedia. There are two lanes.
+Thanks for writing for the encyclopedia. There are three lanes: content (new files, merged automatically), fixes (small corrections for confirmed bugs, merged automatically) and engine (everything else, reviewed by a human).
 
 ## The content lane: merged automatically
 
@@ -40,7 +40,7 @@ So you can, without waiting for anyone:
 
 ## The engine lane: reviewed by a human
 
-Everything else: fixing a typo in an existing entry, changing the site, the build, the workflows, `wanted.yml`, or the dependencies. These PRs are labelled `needs-review` and wait for a maintainer. They are very welcome, just slower.
+Everything else: rewording or restructuring an existing entry, fixing a typo, changing the site, the build, the workflows, `wanted.yml`, or the dependencies. These PRs are labelled `needs-review` and wait for a maintainer. They are very welcome, just slower.
 
 ## Writing an entry
 
@@ -143,6 +143,22 @@ steps:                      # 3–20 steps
 ```
 
 Each `why` says why the step comes at that point in the route. Steps that name missing entries appear as "not written yet", with a link to ask for them, so a path is also a to-do list. New paths and changes to paths are reviewed by a maintainer. The `create-learning-path` skill describes how to design a good one.
+
+## Bugs in entries
+
+Wrong information in an entry is a bug, and it is handled like one.
+
+1. **Report it.** Open an issue with the "Bug in an entry" form: **one statement per issue**, the correct version, and a source that shows it. The title starts with `[bug] <slug>:`.
+2. **Confirmation.** A maintainer review checks the report against the source and either adds the `confirmed` label or closes the issue with the reason. Reports can be wrong too.
+3. **Fix it.** Anyone can fix a confirmed bug. The pull request is merged automatically when **all** of these are true:
+   - it only **modifies** `index.md` or a translation (`index.<lang>.md`) in one entry folder, and nothing else;
+   - it changes at most **40 lines** in total (added plus removed);
+   - its description says `Closes #N` for an open issue labelled `entry-bug` and `confirmed` about that entry;
+   - its description has a line `Source: https://…` for the corrected version;
+   - it has the [AI disclosure](#ai-disclosure-required) (no self-review is needed);
+   - the checks pass and a maintainer review approves the latest commit.
+
+Several fixes for the same bug are welcome and are collected like attempts at an entry (see [Best of several](#best-of-several)); the earliest approved one is merged. A fix should change the wrong statement and leave the rest alone. Anything larger is an engine-lane change.
 
 ## Picking an issue
 

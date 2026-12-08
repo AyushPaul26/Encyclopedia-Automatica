@@ -3,7 +3,7 @@
 //
 // A pull request (not a maintainer's) is stale when either:
 // - a maintainer requested changes and the branch hasn't changed in the 72 hours since, or
-// - it has carried `needs-disclosure` or `needs-self-review` (the robot's requirements)
+// - it has carried `needs-disclosure`, `needs-self-review` or `needs-source` (the robot's requirements)
 //   for 72 hours.
 // It gets the `stale` label and one comment. The label comes off as soon as the reason is gone.
 //
@@ -16,7 +16,7 @@
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, STALE_NOW (tests), DRY_RUN=1.
 
 import { client } from './lib/github.mjs';
-import { MAINTAINERS, STALE_HOURS, STALE_LABEL, WAITING_LABELS, hoursBetween } from './lib/stale.mjs';
+import { MAINTAINERS, STALE_HOURS, STALE_LABEL, WAITING_LABELS, hasSourceLine, hoursBetween } from './lib/stale.mjs';
 import { parseDisclosure } from './lib/disclosure.mjs';
 import { checkSelfReview } from './lib/selfreview.mjs';
 
@@ -51,6 +51,10 @@ const WAITING = {
       const files = await gh.paginate(`/repos/{repo}/pulls/${pr.number}/files`, 3000);
       return checkSelfReview(pr.body, files.map((f) => f.filename)).ok;
     },
+  },
+  'needs-source': {
+    why: 'the source for the correction is still missing from its description',
+    met: async (pr) => hasSourceLine(pr.body),
   },
 };
 

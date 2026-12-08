@@ -44,6 +44,13 @@ const LABELS = {
   'merge-conflict': 'd93f0b',
   'needs-disclosure': 'fbca04',
   'needs-self-review': 'fef2c0',
+  'needs-source': 'fef2c0',
+  bug: 'd73a4a',
+  'entry-bug': 'b60205',
+  confirmed: '0e8a16',
+  collecting: 'c5def5',
+  'not-selected': 'cfd3d7',
+  stale: 'ededed',
 };
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,12 @@
 name: Problem with an entry
-description: A factual error, unclear writing, missing coverage, copied text or another problem in an existing entry.
+description: Unclear writing, missing coverage, copied text or another problem in an existing entry. For a wrong fact, use "Bug in an entry".
 title: "[article review] <slug>: "
 labels: ["article-quality", "help wanted"]
 body:
   - type: markdown
     attributes:
       value: |
-        Please replace `<slug>` in the title with the entry's folder name. One issue per entry: if one is already open for this entry, add a comment there instead. For problems with **sources**, use the citation form.
+        Please replace `<slug>` in the title with the entry's folder name. One issue per entry: if one is already open for this entry, add a comment there instead. For problems with **sources**, use the citation form. For a statement that is **wrong**, use the "Bug in an entry" form: one issue per statement.
   - type: input
     id: entry
     attributes:
@@ -20,7 +20,6 @@ body:
       label: Kind of problem
       multiple: true
       options:
-        - Factual error
         - Misleading or overstated
         - Unclear or too much jargon
         - Missing something important

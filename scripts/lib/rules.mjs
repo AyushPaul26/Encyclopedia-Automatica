@@ -129,6 +129,31 @@ export function classifyPR(files) {
   return { lane: 'content', slug: [...slugs][0] };
 }
 
+export const FIX_MAX_CHANGES = 40; // lines added plus lines removed, over the whole pull request
+
+/**
+ * Is this pull request shaped like a fix to an entry's text? It must only modify the article
+ * (index.md) or its translations (index.<lang>.md) in ONE entry folder, and stay small.
+ * `files` are the GitHub API's: { filename, status, changes }. Returns { slug, changes } or null.
+ * The shape alone merges nothing: the merge bot also needs a confirmed bug that it closes.
+ */
+export function classifyFix(files) {
+  if (!Array.isArray(files) || files.length === 0 || files.length > 1 + Object.keys(LANGS).length) return null;
+  const slugs = new Set();
+  let changes = 0;
+  for (const f of files) {
+    const parts = String(f.filename).split('/');
+    if (parts.length !== 3 || parts[0] !== 'entries' || !isValidSlug(parts[1])) return null;
+    if (f.status !== 'modified') return null;
+    if (parts[2] !== 'index.md' && !translationLang(parts[2])) return null;
+    if (!Number.isInteger(f.changes) || f.changes < 1) return null;
+    changes += f.changes;
+    slugs.add(parts[1]);
+  }
+  if (slugs.size !== 1 || changes > FIX_MAX_CHANGES) return null;
+  return { slug: [...slugs][0], changes };
+}
+
 // ---------------------------------------------------------------------------
 // Entry content rules. Used by the validator in CI and by the build.
 // ---------------------------------------------------------------------------

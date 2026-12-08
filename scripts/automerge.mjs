@@ -28,10 +28,17 @@
 // (earliest first on a tie), and the others are labelled `not-selected`. Nothing is closed.
 // Maintainers' own pull requests don't wait and don't compete. See scripts/lib/selection.mjs.
 //
+// The fix lane: a small edit to an entry's text (index.md or a translation) is also merged
+// automatically, when its description says "Closes #N" for an open issue labelled
+// `entry-bug` and `confirmed` about that entry, and gives a source for the correction. It
+// needs the AI disclosure and an approval like any other, but no self-review. Several fixes
+// for one bug are collected like attempts at an entry; the earliest approved one is merged.
+//
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional),
 // COLLECT_HOURS (optional, default 24), AUTOMERGE_NOW (tests)
 
-import { classifyPR } from './lib/rules.mjs';
+import { classifyFix, classifyPR, FIX_MAX_CHANGES } from './lib/rules.mjs';
+import { hasSourceLine, linkedIssues } from './lib/stale.mjs';
 import { client } from './lib/github.mjs';
 import { parseDisclosure, DISCLOSURE_TEMPLATE } from './lib/disclosure.mjs';
 import { checkSelfReview, RUBRICS } from './lib/selfreview.mjs';
@@ -98,9 +105,15 @@ async function assess(pr) {
   if (!(await ciPassed(pr.head.sha))) return 'waiting';
 
   const files = await gh.paginate(`/repos/{repo}/pulls/${n}/files`, 3000);
-  const lane = classifyPR(files.map((f) => ({ filename: f.filename, status: f.status })));
-
+  let lane = classifyPR(files.map((f) => ({ filename: f.filename, status: f.status })));
+  let fixShape = null;
   if (lane.lane !== 'content') {
+    fixShape = classifyFix(files.map((f) => ({ filename: f.filename, status: f.status, changes: f.changes })));
+    const bug = fixShape ? await confirmedBug(pr, fixShape.slug) : null;
+    if (bug) lane = { lane: 'fix', slug: fixShape.slug, bug };
+  }
+
+  if (lane.lane === 'engine') {
     log(`#${n}: engine lane`);
     await addLabel(n, 'needs-review');
     await comment(
@@ -108,7 +121,9 @@ async function assess(pr) {
       `🤖 Thanks! This pull request can't be merged automatically, so it will wait for a human maintainer.\n\n` +
         lane.reasons.slice(0, 15).map((r) => `- ${clean(r)}`).join('\n') +
         (lane.reasons.length > 15 ? `\n- …and ${lane.reasons.length - 15} more.` : '') +
-        `\n\nAutomatic merges only **add new files to a single \`entries/<slug>/\` folder**. ` +
+        (fixShape
+          ? `\n\nA small edit like this one is merged automatically only when it **fixes a confirmed bug**: the description must say \`Closes #N\` for an open issue labelled \`entry-bug\` and \`confirmed\` whose title starts with \`[bug] ${fixShape.slug}:\`. Report the error with the bug form first if there is no such issue yet. `
+          : `\n\nAutomatic merges only **add new files to a single \`entries/<slug>/\` folder**, or make a small fix (up to ${FIX_MAX_CHANGES} changed lines) to an entry's text for a confirmed bug. `) +
         `If you meant to add an entry, a demo or a translation, see [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md).`,
     );
     return 'engine';
@@ -126,7 +141,9 @@ async function assess(pr) {
       await addLabel(n, 'merge-conflict');
       await comment(
         n,
-        `🤖 This pull request conflicts with \`main\`, most likely because \`entries/${lane.slug}/\` already has a file with the same name. Pick another entry from the [wanted list](${SITE_URL}wanted/) or add something it is missing.`,
+        lane.lane === 'fix'
+          ? `🤖 This pull request conflicts with \`main\`, most likely because another change to \`entries/${lane.slug}/\` was merged first. Update your branch if the bug is still there.`
+          : `🤖 This pull request conflicts with \`main\`, most likely because \`entries/${lane.slug}/\` already has a file with the same name. Pick another entry from the [wanted list](${SITE_URL}wanted/) or add something it is missing.`,
       );
     }
     return 'conflict';
@@ -151,7 +168,22 @@ async function assess(pr) {
   }
   if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure');
 
-  const review = checkSelfReview(pr.body, files.map((f) => f.filename));
+  // A fix states where the correct version comes from.
+  if (lane.lane === 'fix') {
+    if (!hasSourceLine(pr.body)) {
+      if (!labels.has('needs-source')) {
+        await addLabel(n, 'needs-source');
+        await comment(
+          n,
+          `🤖 Thanks for the fix! Before it can be merged, the description needs the **source** for the corrected version: a line that starts with \`Source:\` and has an \`https://\` link to a reliable work that states it. Editing the description is enough: the next check picks up the change. The pull request stays open in the meantime.`,
+        );
+      }
+      return 'needs-source';
+    }
+    if (labels.has('needs-source')) await removeLabel(n, 'needs-source');
+  }
+
+  const review = lane.lane === 'fix' ? { ok: true } : checkSelfReview(pr.body, files.map((f) => f.filename));
   if (!review.ok) {
     if (!labels.has('needs-self-review')) {
       await addLabel(n, 'needs-self-review');
@@ -177,14 +209,28 @@ async function assess(pr) {
       pr,
       n,
       slug: lane.slug,
+      bug: lane.bug || null,
       filenames,
       labels,
       maintainer: MAINTAINERS.has(pr.author_association),
       approved: approval.ok,
-      score: approval.ok ? reviewScore(approval.body, filenames) : null,
+      score: approval.ok && !lane.bug ? reviewScore(approval.body, filenames) : null,
       created: pr.created_at || null,
     },
   };
+}
+
+/** The open, confirmed bug about this entry that the pull request says it closes, or null. */
+async function confirmedBug(pr, slug) {
+  for (const number of [...new Set(linkedIssues(pr.body))].slice(0, 5)) {
+    const res = await gh.request('GET', `/repos/{repo}/issues/${number}`);
+    if (!res.ok || res.data.pull_request || res.data.state !== 'open') continue;
+    const names = new Set((res.data.labels || []).map((l) => l.name));
+    if (!names.has('entry-bug') || !names.has('confirmed')) continue;
+    if (!String(res.data.title || '').toLowerCase().startsWith(`[bug] ${slug}:`)) continue;
+    return number;
+  }
+  return null;
 }
 
 async function merge(c, rivals = 0) {
@@ -192,8 +238,8 @@ async function merge(c, rivals = 0) {
   const res = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
     sha: pr.head.sha, // only merge exactly what CI checked
     merge_method: 'squash',
-    commit_title: `entries/${c.slug}: ${c.filenames.map((f) => f.split('/')[2]).join(', ')} (#${n})`,
-    commit_message: 'Merged automatically by the content lane.',
+    commit_title: c.bug ? `entries/${c.slug}: fix #${c.bug} (#${n})` : `entries/${c.slug}: ${c.filenames.map((f) => f.split('/')[2]).join(', ')} (#${n})`,
+    commit_message: c.bug ? 'Merged automatically by the fix lane.' : 'Merged automatically by the content lane.',
   });
   if (!res.ok) {
     log(`#${n}: merge failed: ${res.status} ${JSON.stringify(res.data)}`);
@@ -224,7 +270,7 @@ for (const pr of open) {
     if (result.candidate) {
       const c = result.candidate;
       if (!c.maintainer) {
-        const key = groupKey(c.slug, c.filenames);
+        const key = groupKey(c.slug, c.filenames, c.bug);
         groups.set(key, [...(groups.get(key) || []), c]);
         continue;
       }
@@ -249,7 +295,7 @@ for (const candidates of groups.values()) {
           await addLabel(c.n, 'collecting');
           await comment(
             c.n,
-            `🤖 Thanks! The checks pass. Attempts at this are collected until **${fmt(end)}**; then the best-reviewed one is merged. Several pull requests for the same thing are welcome here, so yours may have company.`,
+            `🤖 Thanks! The checks pass. ${c.bug ? `Fixes for #${c.bug}` : 'Attempts at this'} are collected until **${fmt(end)}**; then the best-reviewed one is merged. Several pull requests for the same thing are welcome here, so yours may have company.`,
           );
         }
         count('collecting');

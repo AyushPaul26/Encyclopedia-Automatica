@@ -11,7 +11,8 @@ export const COLLECT_HOURS = 24; // attempts are collected this long after the f
  * Otherwise it is the exact set of files, so two demo.js compete and a French and a Spanish
  * translation don't.
  */
-export function groupKey(slug, filenames) {
+export function groupKey(slug, filenames, bug = null) {
+  if (bug) return `fix:#${bug}`; // fixes compete when they close the same bug
   const names = filenames.map((f) => f.split('/').pop()).sort();
   const what = names.includes('index.md') || names.includes('meta.yml') ? 'entry' : names.join('+');
   return `${slug}:${what}`;
