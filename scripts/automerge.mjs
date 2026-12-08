@@ -35,7 +35,14 @@
 // for one bug are collected like attempts at an entry; the earliest approved one is merged.
 //
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional),
-// COLLECT_HOURS (optional, default 24), AUTOMERGE_NOW (tests)
+// COLLECT_HOURS (optional, default 24), COPILOT_GRACE_MINUTES (optional, default 15),
+// AUTOMERGE_NOW (tests)
+//
+// Copilot's review: the repository asks Copilot to review every pull request, and its review
+// shows up as a check run on the commit. Nothing is merged while that check is still running.
+// If no such check has appeared COPILOT_GRACE_MINUTES after CI finished (Copilot off, out of
+// quota, or not run for this pull request), the bot stops waiting, so merges never hang on it.
+// This waits for the review to exist; it does not read or act on what the review says.
 
 import { classifyFix, classifyPR, FIX_MAX_CHANGES } from './lib/rules.mjs';
 import { hasSourceLine, linkedIssues } from './lib/stale.mjs';
@@ -51,6 +58,8 @@ const MAX_MERGES = Number(process.env.MAX_MERGES || 25);
 const SKIP_LABELS = new Set(['no-automerge', 'needs-review', 'not-selected']);
 const HOURS = process.env.COLLECT_HOURS === undefined || process.env.COLLECT_HOURS === '' ? COLLECT_HOURS : Number(process.env.COLLECT_HOURS);
 const now = () => new Date(process.env.AUTOMERGE_NOW || Date.now());
+const COPILOT_CHECK = 'copilot-pull-request-reviewer';
+const COPILOT_GRACE_MINUTES = process.env.COPILOT_GRACE_MINUTES === undefined || process.env.COPILOT_GRACE_MINUTES === '' ? 15 : Number(process.env.COPILOT_GRACE_MINUTES);
 const fmt = (d) => d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 const log = (...a) => console.log(...a);
 const clean = (s) => String(s).replace(/[\r\n]/g, ' ').slice(0, 300);
@@ -64,6 +73,22 @@ async function ciPassed(sha) {
   if (!res.ok) return false;
   const runs = (res.data.check_runs || []).filter((r) => r.app?.slug === 'github-actions');
   return runs.length > 0 && runs.every((r) => r.status === 'completed' && r.conclusion === 'success');
+}
+
+/**
+ * Is Copilot's review of exactly this commit still to come? True while its check run is
+ * queued or in progress, and, when there is no such check yet, until COPILOT_GRACE_MINUTES
+ * after CI finished. A check that never appears stops being waited for.
+ */
+async function copilotPending(sha) {
+  const res = await gh.request('GET', `/repos/{repo}/commits/${sha}/check-runs?filter=latest&per_page=100`);
+  if (!res.ok) return true; // can't tell: wait for the next run rather than merge unreviewed
+  const runs = res.data.check_runs || [];
+  const copilot = runs.filter((r) => r.name === COPILOT_CHECK);
+  if (copilot.length) return copilot.some((r) => r.status !== 'completed');
+  const ciDone = runs.filter((r) => r.name === 'check' && r.app?.slug === 'github-actions').map((r) => r.completed_at).filter(Boolean).sort().at(-1);
+  if (!ciDone) return false; // no time to measure from
+  return (now() - new Date(ciDone)) / 60000 < COPILOT_GRACE_MINUTES;
 }
 
 // People with write access to the repository. Their reviews count, and their own PRs need no
@@ -103,6 +128,7 @@ async function assess(pr) {
   if (pr.draft || pr.base.ref !== pr.base.repo.default_branch) return 'skipped';
   if ([...labels].some((l) => SKIP_LABELS.has(l))) return 'skipped';
   if (!(await ciPassed(pr.head.sha))) return 'waiting';
+  if (await copilotPending(pr.head.sha)) return 'awaiting-copilot';
 
   const files = await gh.paginate(`/repos/{repo}/pulls/${n}/files`, 3000);
   let lane = classifyPR(files.map((f) => ({ filename: f.filename, status: f.status })));

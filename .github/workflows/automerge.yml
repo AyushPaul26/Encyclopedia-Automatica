@@ -54,3 +54,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SITE_URL: ${{ vars.SITE_URL }}
           COLLECT_HOURS: ${{ vars.COLLECT_HOURS }}
+          COPILOT_GRACE_MINUTES: ${{ vars.COPILOT_GRACE_MINUTES }}

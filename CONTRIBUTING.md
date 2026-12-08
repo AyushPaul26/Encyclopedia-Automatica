@@ -13,6 +13,7 @@ A pull request can be merged automatically when **all** of these are true:
 5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
 6. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
 7. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
+8. **Copilot's automatic review** of the latest commit has finished. The bot waits for it; it doesn't act on what it says, but the maintainer review reads it.
 
 ### Best of several
 

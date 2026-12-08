@@ -34,7 +34,11 @@ async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, en
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/files$/.exec(p))) return json(200, files[m[1]] || []);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
-      if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) return json(200, { check_runs: checks[m[1]] || [] });
+      if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) {
+        // Like GitHub, honour ?check_name=. A run without a name is the CI `check` job.
+        const wanted = url.searchParams.get('check_name');
+        return json(200, { check_runs: (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted) });
+      }
       if (req.method === 'GET' && (m = /\/issues\/(\d+)$/.exec(p))) return issues[m[1]] ? json(200, issues[m[1]]) : json(404, {});
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
       return json(201, {});
@@ -415,4 +419,43 @@ test('several fixes for one bug are collected, then the earliest approved one is
 test('adding files is still the content lane, with or without a bug', async () => {
   const r = await run({ ...fix(), files: { 9: [added('entries/qubit/demo.js')] }, prs: [pr(9)] });
   assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
+});
+
+// ---------------------------------------------------------------------------
+// Waiting for Copilot's review
+// ---------------------------------------------------------------------------
+const ci = (completed_at) => ({ name: 'check', app: { slug: 'github-actions' }, status: 'completed', conclusion: 'success', completed_at });
+const copilot = (status, conclusion = null) => ({ name: 'copilot-pull-request-reviewer', app: { slug: 'github-actions' }, status, conclusion });
+const one = (checks) => ({ prs: [pr(1)], files: { 1: [added('entries/x/index.md'), added('entries/x/meta.yml')] }, checks: { [sha(1)]: checks }, env: { AUTOMERGE_NOW: '2026-12-08T12:00:00Z' } });
+
+test("nothing merges while Copilot's review of the commit is still running", async () => {
+  for (const status of ['queued', 'in_progress']) {
+    const r = await run(one([ci('2026-12-08T10:00:00Z'), copilot(status)]));
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(merges(r.calls), [], status);
+    assert.match(r.stdout, /"awaiting-copilot":1/);
+  }
+});
+
+test("a finished Copilot review lets the merge go ahead, whatever its conclusion", async () => {
+  for (const conclusion of ['success', 'neutral', 'failure']) {
+    const r = await run(one([ci('2026-12-08T11:59:00Z'), copilot('completed', conclusion)]));
+    assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], conclusion);
+  }
+});
+
+test('with no Copilot check, the bot waits 15 minutes after CI and then stops waiting', async () => {
+  let r = await run(one([ci('2026-12-08T11:50:00Z')]));
+  assert.deepEqual(merges(r.calls), [], 'ten minutes after CI: Copilot may not have started yet');
+  r = await run(one([ci('2026-12-08T11:40:00Z')]));
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], 'twenty minutes after CI: it is not coming');
+  r = await run({ ...one([ci('2026-12-08T11:59:00Z')]), env: { AUTOMERGE_NOW: '2026-12-08T12:00:00Z', COPILOT_GRACE_MINUTES: '0' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], 'a grace of 0 turns the wait for a missing check off');
+});
+
+test("a maintainer's own pull request waits for Copilot too", async () => {
+  const w = one([ci('2026-12-08T10:00:00Z'), copilot('in_progress')]);
+  w.prs[0].author_association = 'OWNER';
+  const r = await run(w);
+  assert.deepEqual(merges(r.calls), []);
 });
