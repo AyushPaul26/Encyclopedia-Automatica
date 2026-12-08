@@ -1,0 +1,29 @@
+title: AlphaFold
+summary: A family of neural networks from DeepMind that predicts a protein's three-dimensional shape from its sequence of amino acids, often to near-experimental accuracy, and won its creators a share of the 2024 Nobel Prize in Chemistry.
+hook: "the **AlphaFold** 2 neural network predicted protein backbones to a median error of 0.96 ångströms in a 2020 contest, where the next-best method managed 2.8"
+kind: system
+infobox:
+  field: "Structural biology; machine learning"
+  created_by: "DeepMind (now Google DeepMind); John Jumper, Demis Hassabis and colleagues"
+  year: "2018 (first version), 2020 (AlphaFold 2), 2024 (AlphaFold 3)"
+  rules: "A neural network turns an amino acid sequence and an alignment of related sequences into 3D atom coordinates and a confidence score for each residue"
+  behaviour: "Predicts one static structure per input, with a confidence score for each residue"
+  open_questions: "Alternative shapes, the effects of ligands and surroundings, and proteins with few known relatives"
+tags: [protein-folding, structural-biology, deep-learning, transformer]
+related: [attention-mechanism, transformer, gradient-descent, haemoglobin, deep-learning, diffusion-model]
+sources:
+  - title: "Jumper et al. (2021), Highly accurate protein structure prediction with AlphaFold, Nature 596: 583-589"
+    url: https://doi.org/10.1038/s41586-021-03819-2
+  - title: "Senior et al. (2020), Improved protein structure prediction using potentials from deep learning, Nature 577: 706-710"
+    url: https://doi.org/10.1038/s41586-019-1923-7
+  - title: "Abramson et al. (2024), Accurate structure prediction of biomolecular interactions with AlphaFold 3, Nature 630: 493-500"
+    url: https://doi.org/10.1038/s41586-024-07487-w
+  - title: "Varadi et al. (2024), AlphaFold Protein Structure Database in 2024: providing structure coverage for over 214 million protein sequences, Nucleic Acids Research 52(D1): D368-D375"
+    url: https://doi.org/10.1093/nar/gkad1011
+  - title: "Terwilliger et al. (2024), AlphaFold predictions are valuable hypotheses and accelerate but do not replace experimental structure determination, Nature Methods 21: 110-116"
+    url: https://doi.org/10.1038/s41592-023-02087-4
+  - title: "The Royal Swedish Academy of Sciences (2024), Popular information: The Nobel Prize in Chemistry 2024"
+    url: https://www.kva.se/app/uploads/2024/10/pop_ke_en_24.pdf
+demo:
+  title: Fold a chain from predicted distances
+  description: A 2D toy of the first AlphaFold's method. Gradient descent folds a 20-bead chain to fit predicted distances between every pair of beads, many times from random starts. Add prediction error and see how the best fold changes.
