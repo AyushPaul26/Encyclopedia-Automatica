@@ -1,0 +1,34 @@
+title: AlphaGo
+summary: A DeepMind program that pairs neural networks with Monte Carlo tree search to play Go. It beat the professional Fan Hui in 2015 and the 18-time world champion Lee Sedol in 2016.
+hook: "**AlphaGo** beat a human professional at Go while evaluating thousands of times fewer positions than Deep Blue did in its chess match against Kasparov"
+kind: system
+infobox:
+  field: "Artificial intelligence; computer Go"
+  created_by: DeepMind
+  year: 2015 to 2017
+  rules: "Neural networks propose and evaluate moves, and a Monte Carlo tree search combines them to pick the most-visited move"
+  behaviour: "Won 5-0 against Fan Hui (2015), 4-1 against Lee Sedol (2016) and 3-0 against Ke Jie (2017), then stopped competing"
+tags: [game-playing, go, reinforcement-learning, tree-search, deep-learning, deepmind]
+related: [monte-carlo-tree-search, reinforcement-learning, convolutional-neural-network, supervised-learning, deep-blue, softmax, overfitting, deep-learning]
+sources:
+  - title: "Silver et al. (2016), Mastering the game of Go with deep neural networks and tree search, Nature 529"
+    url: https://doi.org/10.1038/nature16961
+  - title: "Hassabis (2016), What we learned in Seoul with AlphaGo, Google blog, 16 March 2016"
+    url: https://blog.google/topics/machine-learning/what-we-learned-in-seoul-with-alphago/
+  - title: "Google (2016), AlphaGo's ultimate challenge: a five-game match against the legendary Lee Sedol, Google blog"
+    url: https://blog.google/topics/machine-learning/alphagos-ultimate-challenge/
+  - title: "Browne et al. (2012), A Survey of Monte Carlo Tree Search Methods, IEEE Transactions on Computational Intelligence and AI in Games 4(1)"
+    url: https://doi.org/10.1109/TCIAIG.2012.2186810
+  - title: "American Go E-Journal (2017), AlphaGo defeats Ke Jie in Game 3 to sweep 3-0, 27 May 2017"
+    url: https://www.usgo-archive.org/news/?p=206242
+  - title: "DeepMind (2017), AlphaGo's next move, 27 May 2017"
+    url: https://deepmind.google/blog/alphagos-next-move/
+  - title: "Silver et al. (2017), Mastering the game of Go without human knowledge, Nature 550"
+    url: https://doi.org/10.1038/nature24270
+  - title: "Silver and Hassabis (2017), AlphaGo Zero: Starting from scratch, DeepMind blog, 18 October 2017"
+    url: https://deepmind.google/discover/blog/alphago-zero-starting-from-scratch/
+  - title: "Silver et al. (2017), Mastering Chess and Shogi by Self-Play with a General Reinforcement Learning Algorithm, arXiv:1712.01815"
+    url: https://arxiv.org/abs/1712.01815
+demo:
+  title: Where does a search spend its simulations?
+  description: A toy position with 12 moves and hidden win chances. Choose the number of simulations and how good the policy network is, or make it trust the wrong move, and see which move the search plays, over 300 repeated searches.
