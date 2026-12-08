@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { linkedIssues } from '../scripts/lib/stale.mjs';
+import { DISCLOSURE_TEMPLATE } from '../scripts/lib/disclosure.mjs';
 
 const BOT = { login: 'github-actions[bot]', type: 'Bot' };
 function world() {
-  return { issues: {}, comments: {}, prs: [], events: {}, reviews: {}, commits: {}, calls: [] };
+  return { issues: {}, comments: {}, prs: [], events: {}, reviews: {}, files: {}, calls: [] };
 }
 async function run(w, { now } = {}) {
   const server = createServer((req, res) => {
@@ -40,7 +41,8 @@ async function run(w, { now } = {}) {
       }
       if ((m = /^\/repos\/o\/r\/issues\/(\d+)\/events$/.exec(p))) return json(200, w.events[m[1]] || []);
       if ((m = /^\/repos\/o\/r\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, w.reviews[m[1]] || []);
-      if ((m = /^\/repos\/o\/r\/pulls\/(\d+)\/commits$/.exec(p))) return json(200, w.commits[m[1]] || []);
+      if ((m = /^\/repos\/o\/r\/pulls\/(\d+)\/files$/.exec(p))) return json(200, w.files[m[1]] || []);
+      if ((m = /^\/repos\/o\/r\/issues\/(\d+)\/assignees$/.exec(p))) return json(200, {});
       return json(404, {});
     });
   });
@@ -62,18 +64,16 @@ test('issue numbers a pull request says it closes', () => {
 
 test('pull requests left waiting are labelled stale after 72 hours, and never closed', async () => {
   const w = world();
-  const pr = (n, extra) => ({ number: n, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'CONTRIBUTOR', created_at: '2026-12-06T00:00:00Z', labels: [], ...extra });
+  const pr = (n, extra) => ({ number: n, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'CONTRIBUTOR', created_at: '2026-12-06T00:00:00Z', labels: [], head: { sha: 'aaa' }, ...extra });
   w.prs = [
     pr(20, {}), // changes requested, nothing since
-    pr(21, {}), // changes requested, then a commit
+    pr(21, { head: { sha: 'bbb' } }), // changes requested, then the branch moved
     pr(22, { labels: [{ name: 'needs-disclosure' }] }), // the robot's requirement, unmet
     pr(23, { author_association: 'OWNER', labels: [{ name: 'needs-self-review' }] }), // a maintainer's: left alone
   ];
-  const review = { id: 99, user: { login: 'sophie' }, author_association: 'OWNER', state: 'CHANGES_REQUESTED', submitted_at: '2026-12-07T10:00:00Z' };
+  const review = { id: 99, user: { login: 'sophie' }, author_association: 'OWNER', state: 'CHANGES_REQUESTED', submitted_at: '2026-12-07T10:00:00Z', commit_id: 'aaa' };
   w.reviews[20] = [review];
   w.reviews[21] = [review];
-  w.commits[20] = [{ commit: { committer: { date: '2026-12-07T09:00:00Z' } } }];
-  w.commits[21] = [{ commit: { committer: { date: '2026-12-07T15:00:00Z' } } }];
   w.events[22] = [{ event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-07T10:00:00Z' }];
   w.events[23] = [{ event: 'labeled', label: { name: 'needs-self-review' }, created_at: '2026-12-01T10:00:00Z' }];
 
@@ -89,25 +89,56 @@ test('pull requests left waiting are labelled stale after 72 hours, and never cl
   assert.ok(has(w.prs[0], 'stale'));
   assert.match(said(w, 20), /waited 72 hours: the changes sophie requested/);
   assert.equal(said(w, 20).match(/waited 72 hours/g).length, 1, 'one comment');
-  assert.ok(!has(w.prs[1], 'stale'), 'a commit after the review counts as addressing it');
+  assert.ok(!has(w.prs[1], 'stale'), 'a branch that moved after the review counts as a response, whatever its commit dates');
   assert.ok(has(w.prs[2], 'stale'));
   assert.match(said(w, 22), /AI disclosure is still missing/);
   assert.ok(!has(w.prs[3], 'stale'), "maintainers' pull requests are left alone");
   assert.ok(w.prs.every((p) => p.state === 'open'));
   assert.ok(!w.calls.some((c) => c.method === 'PATCH'), 'the bot never closes a pull request');
 
-  // The author pushes a commit: the label comes off.
-  w.commits[20].push({ commit: { committer: { date: '2026-12-10T13:00:00Z' } } });
+  // A label removed by hand doesn't bring a second notice.
+  w.prs[0].labels = [];
+  await run(w, { now: '2026-12-10T12:30:00.000Z' });
+  assert.equal(said(w, 20).match(/waited 72 hours/g).length, 1, 'still one comment');
+  assert.ok(has(w.prs[0], 'stale'));
+
+  // The author pushes: the label comes off.
+  w.prs[0].head = { sha: 'ccc' };
   await run(w, { now: '2026-12-10T14:00:00.000Z' });
   assert.ok(!has(w.prs[0], 'stale'));
 });
 
-test('labels of the retired claim system are removed', async () => {
+test('a requirement that is now met is not a reason, and the overdue one is the one named', async () => {
   const w = world();
-  w.issues[1] = { number: 1, state: 'open', title: 'Write an entry: Topic', labels: [{ name: 'entry' }, { name: 'claimed' }] };
+  const body = DISCLOSURE_TEMPLATE.replace('- [ ] **No AI**', '- [x] **No AI**');
+  const pr = (n, extra) => ({ number: n, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'NONE', labels: [], head: { sha: 'aaa' }, ...extra });
+  w.prs = [
+    pr(30, { body, labels: [{ name: 'needs-disclosure' }] }), // fixed, but the merge bot hasn't cleared the label
+    pr(31, { labels: [{ name: 'needs-disclosure' }, { name: 'needs-self-review' }] }),
+  ];
+  w.files = { 31: [{ filename: 'entries/x/index.md' }] };
+  w.events[30] = [{ event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-01T10:00:00Z' }];
+  w.events[31] = [
+    { event: 'labeled', label: { name: 'needs-self-review' }, created_at: '2026-12-01T10:00:00Z' },
+    { event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-07T09:00:00Z' },
+  ];
+  const r = await run(w, { now: '2026-12-07T10:00:00.000Z' });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(!has(w.prs[0], 'stale'), 'the description already has the disclosure');
+  assert.ok(has(w.prs[1], 'stale'));
+  assert.match(said(w, 31), /self-review .* is still missing/);
+  assert.doesNotMatch(said(w, 31), /AI disclosure/);
+});
+
+test('labels and assignments of the retired claim system are removed', async () => {
+  const w = world();
+  w.issues[1] = { number: 1, state: 'open', title: 'Write an entry: Topic', labels: [{ name: 'entry' }, { name: 'claimed' }], assignees: [{ login: 'ann' }, { login: 'sophie' }] };
+  w.comments[1] = [{ user: BOT, body: '<!-- claim:ann:2026-12-07T10:00:00.000Z -->claimed' }, { user: { login: 'mallory' }, body: '<!-- claim:sophie:2026-12-07T10:00:00.000Z -->' }];
   w.prs = [{ number: 30, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'NONE', labels: [{ name: 'competing-pr' }] }];
   const r = await run(w, { now: '2026-12-08T10:00:00.000Z' });
   assert.equal(r.code, 0, r.stderr);
   assert.ok(!has(w.issues[1], 'claimed') && has(w.issues[1], 'entry'));
   assert.ok(!has(w.prs[0], 'competing-pr'));
+  const un = w.calls.find((c) => c.method === 'DELETE' && c.path === '/repos/o/r/issues/1/assignees');
+  assert.deepEqual(un.body, { assignees: ['ann'] }, 'only the claimant the bot assigned; an assignment made by hand stays');
 });
