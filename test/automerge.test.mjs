@@ -36,9 +36,13 @@ async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, en
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1]))), copilotOk(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
       if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) {
-        // Like GitHub, honour ?check_name=. A run without a name is the CI `check` job.
+        // Like GitHub, honour ?check_name= and then page the result with ?per_page= and ?page=.
+        // A run without a name is the CI `check` job.
         const wanted = url.searchParams.get('check_name');
-        return json(200, { check_runs: (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted) });
+        const size = Number(url.searchParams.get('per_page') || 30);
+        const page = Number(url.searchParams.get('page') || 1);
+        const all = (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted);
+        return json(200, { total_count: all.length, check_runs: all.slice((page - 1) * size, page * size) });
       }
       if (req.method === 'GET' && (m = /\/issues\/(\d+)$/.exec(p))) return issues[m[1]] ? json(200, issues[m[1]]) : json(404, {});
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
@@ -517,6 +521,6 @@ test("a running Copilot check is found however many other checks the commit has"
   const r = await run(one([...others, ci('2026-12-08T10:00:00Z'), copilot('in_progress')]));
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(merges(r.calls), []);
-  const lookups = r.calls.filter((c) => c.method === 'GET' && c.path.endsWith('/check-runs'));
-  assert.ok(lookups.length >= 2);
+  // The fake pages its answers like GitHub does: a list of every check, 100 at a time, would
+  // not include Copilot's here, so this fails if the lookup stops asking by name.
 });
