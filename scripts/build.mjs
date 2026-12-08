@@ -20,7 +20,7 @@ import { KINDS, LANGS, isSafeHref, placedDemos } from './lib/rules.mjs';
 import { ROOT, listSlugs, loadEntry } from './lib/entries.mjs';
 import { blame, blameableFiles, commitDiff, entryCommits, hasGit } from './lib/history.mjs';
 import { loadPaths } from './lib/paths.mjs';
-import { collectDossier } from './lib/contributors.mjs';
+import { aggregate, collectContributors, publicProfile, CLOSE_COPY } from './lib/contributors.mjs';
 import { mathExtensions, renderTexSafe } from './lib/math.mjs';
 import { findDiagrams, renderDiagrams } from './lib/diagrams.mjs';
 
@@ -1253,52 +1253,81 @@ ${(() => {
 }
 
 // ---------------------------------------------------------------------------
-// Contributors: per-account facts (see lib/contributors.mjs). Deploy job only.
+// Contributors: a thank-you page listing what each account added (see
+// lib/contributors.mjs). Claims, removals, similarity and grades are not shown per
+// account: they are summed on the Stats page. Deploy job only.
 // ---------------------------------------------------------------------------
 
-function contributorsPage(dossier) {
-  const fmtH = (h) => (h === null || h === undefined ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
-  const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+const fmtHours = (h) => (h === null || h === undefined ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
+
+function contributorsPage(contributors) {
   const day = (iso) => (iso ? iso.slice(0, 10) : '—');
-  if (!dossier) {
-    const body = `<h1>Contributors</h1><p class="lede">Per-account statistics appear here once the site is built by the deploy workflow.</p>`;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (!contributors) {
+    const body = `<h1>Contributors</h1><p class="lede">Thank you to everyone who has added to ${NAME}. The list appears here once the site is built by the deploy workflow.</p>`;
     return page({ title: 'Contributors', body, active: 'Stats', path: 'contributors/', noindex: true });
   }
-  const accts = dossier.accounts;
-  const outside = accts.filter((a) => !a.maintainer);
-  const sum = (f) => outside.reduce((n, a) => n + f(a), 0);
-  const card = (a) => `
-<article class="dossier" id="${esc(a.login.toLowerCase())}">
-  <h2><a href="https://github.com/${esc(a.login)}">${esc(a.login)}</a>${a.maintainer ? ' <span class="kind-label">maintainer</span>' : ''}${a.firstTimeContributor ? ' <span class="kind-label">first-time contributor</span>' : ''}</h2>
-  <dl>
-    <div><dt>First seen</dt><dd>${day(a.firstSeen)}${a.accountAgeDaysAtFirst !== null ? ` · account ${a.accountAgeDaysAtFirst} day${a.accountAgeDaysAtFirst === 1 ? '' : 's'} old` : ''}</dd></div>
-    <div><dt>Pull requests</dt><dd>${a.prs.opened} opened · ${a.prs.mergedAuto} merged by the robot · ${a.prs.mergedByMaintainer} by a maintainer · ${a.prs.closedUnmerged} closed · ${a.prs.open} open</dd></div>
-    <div><dt>Time to merge</dt><dd>${fmtH(a.medianHoursToMerge)} <small>(median)</small></dd></div>
-    <div><dt>Claims</dt><dd>${a.claims.total} claimed · ${a.claims.withPR} followed by a PR · ${a.claims.abandoned} abandoned${a.medianHoursClaimToPR !== null ? ` · ${fmtH(a.medianHoursClaimToPR)} from claim to PR` : ''}</dd></div>
-    <div><dt>On others' claims</dt><dd>${a.prsOnOthersClaims} PR${a.prsOnOthersClaims === 1 ? '' : 's'} for an issue someone else had claimed</dd></div>
-    <div><dt>Added</dt><dd>${a.entriesAdded} entr${a.entriesAdded === 1 ? 'y' : 'ies'}, ${a.filesAdded} file${a.filesAdded === 1 ? '' : 's'}${a.filesRemovedSince.length ? ` · <span class="warn">${a.filesRemovedSince.length} removed since</span> (${a.filesRemovedSince.map((f) => `<code>${esc(f)}</code>`).join(', ')})` : ''}</dd></div>
-    <div><dt>Closest to a copy</dt><dd>${pct(a.highestCopyScore)} <small>(highest similarity of a file they added to another entry's)</small></dd></div>
-    <div><dt>Grades received</dt><dd>${a.grades.pass} pass · ${a.grades['needs work']} needs work · ${a.grades.fail} fail</dd></div>
-    <div><dt>Tools named</dt><dd>${a.tools.length ? a.tools.map(esc).join(', ') : '—'}</dd></div>
-  </dl>
+  // People who have something merged, most entries first; then maintainers last.
+  const people = contributors.accounts
+    .map(publicProfile)
+    .filter((p) => p.prsMerged > 0)
+    .sort((x, y) => x.maintainer - y.maintainer || y.entries.length - x.entries.length || y.filesAdded - x.filesAdded || x.login.localeCompare(y.login));
+  const sum = (f) => people.reduce((n, p) => n + f(p), 0);
+  const entryLink = (slug) => (entries.has(slug) ? `<a href="${BASE}entries/${slug}/">${esc(entries.get(slug).meta.title)}</a>` : `<code>${esc(slug)}</code>`);
+  const card = (p) => `
+<article class="contributor" id="${esc(p.login.toLowerCase())}">
+  <h2><a href="https://github.com/${esc(p.login)}">${esc(p.login)}</a>${p.maintainer ? ' <span class="kind-label">maintainer</span>' : ''}${p.firstTimeContributor ? ' <span class="kind-label">first contribution</span>' : ''}</h2>
+  <p>${plural(p.prsMerged, 'pull request', 'pull requests')} merged · ${plural(p.filesAdded, 'file', 'files')} added · here since ${day(p.firstSeen)}</p>
+  ${p.entries.length ? `<p><span class="label">Entries started</span> ${p.entries.map(entryLink).join(' · ')}</p>` : ''}
 </article>`;
   const body = `
 <p class="kicker"><a href="${BASE}stats/">Stats</a></p>
 <h1>Contributors</h1>
-<p class="lede">Facts about every account that has opened a pull request here, from public GitHub data and the repository's own history. Numbers, not verdicts. Updated on every deploy (${esc(day(dossier.generated))}).</p>
+<p class="lede">Thank you. Every page of ${NAME} exists because someone here opened a pull request. This is who they are and what they added.</p>
 <dl class="counters">
-  <div><dt>Outside accounts</dt><dd>${outside.length}</dd></div>
-  <div><dt>Their PRs</dt><dd>${sum((a) => a.prs.opened)}</dd></div>
-  <div><dt>Merged by the robot</dt><dd>${sum((a) => a.prs.mergedAuto)}</dd></div>
-  <div><dt>Claims abandoned</dt><dd>${sum((a) => a.claims.abandoned)}</dd></div>
-  <div><dt>Files removed since</dt><dd>${sum((a) => a.filesRemovedSince.length)}</dd></div>
+  <div><dt>Contributors</dt><dd>${people.length}</dd></div>
+  <div><dt>Entries started</dt><dd>${sum((p) => p.entries.length)}</dd></div>
+  <div><dt>Files added</dt><dd>${sum((p) => p.filesAdded)}</dd></div>
+  <div><dt>Pull requests merged</dt><dd>${sum((p) => p.prsMerged)}</dd></div>
 </dl>
-<p class="hint">A <strong>claim</strong> is a comment like "I'd like to work on this" on an issue; it lapses after 24 hours without a pull request (see <code>/claim</code> in CONTRIBUTING). <strong>Closest to a copy</strong> compares each demo and article the account added with every other entry's (see the copy check in CONTRIBUTING). <strong>Tools named</strong> counts signatures such as "Generated with …" or "Co-Authored-By: …" in pull request descriptions. To be left out of this page, add your GitHub login to <a href="${REPO_URL}/blob/main/optout.yml"><code>optout.yml</code></a> or open an issue. The same data as JSON: <a href="${BASE}contributors/dossier.json">dossier.json</a>.</p>
-${accts.map(card).join('')}`;
-  return page({ title: 'Contributors', description: `Per-account facts about everyone who has opened a pull request on ${NAME}.`, body, active: 'Stats', path: 'contributors/', noindex: true });
+${people.map(card).join('') || '<p class="hint">Nobody yet. <a href="' + BASE + 'wanted/">Be the first</a>.</p>'}
+<p class="hint">Want to be here? <a href="${BASE}wanted/">Pick something from the wanted list</a>. Built from public GitHub data on every deploy (${esc(day(contributors.generated))}); the same list as JSON: <a href="${BASE}contributors/contributors.json">contributors.json</a>. To be left out, add your GitHub login to <a href="${REPO_URL}/blob/main/optout.yml"><code>optout.yml</code></a> or open an issue; no reason needed. The experiment's numbers on claims, copies and grades are on the <a href="${BASE}stats/#behaviour">Stats page</a>, as totals only.</p>`;
+  return page({ title: 'Contributors', description: `Everyone who has added an entry, a demo or a translation to ${NAME}, and what they added.`, body, active: 'Stats', path: 'contributors/', noindex: true });
 }
 
-function statsPage(stats) {
+// Stats: how outside contributions behave, as totals over every outside account.
+function behaviourSection(contributors) {
+  if (!contributors) return '';
+  const g = aggregate(contributors.accounts);
+  if (!g.accounts) return '';
+  const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  return `
+<h2 id="behaviour">How contributions behave</h2>
+<p class="hint">Totals over the ${g.accounts} outside account${g.accounts === 1 ? '' : 's'} that ${g.accounts === 1 ? 'has' : 'have'} opened a pull request or claimed an issue. Maintainers and accounts in <code>optout.yml</code> are not counted, and none of this is published per account.</p>
+<table class="board"><thead><tr><th>Measure</th><th>Total</th></tr></thead><tbody>
+${row('First-time contributors to this repository', g.firstTimeContributors)}
+${row('Account age at first contribution <small>(median)</small>', g.medianAccountAgeDays === null ? '—' : `${Math.round(g.medianAccountAgeDays)} days`)}
+${row('Pull requests opened', g.prs.opened)}
+${row('… merged by the robot', g.prs.mergedAuto)}
+${row('… merged by a maintainer', g.prs.mergedByMaintainer)}
+${row('… closed unmerged', g.prs.closedUnmerged)}
+${row('Time to merge <small>(median over merged pull requests)</small>', fmtHours(g.medianHoursToMerge))}
+${row('Issues claimed', g.claims.total)}
+${row('… followed by a pull request', g.claims.withPR)}
+${row('… lapsed without one', g.claims.abandoned)}
+${row('Time from claim to pull request <small>(median of account medians)</small>', fmtHours(g.medianHoursClaimToPR))}
+${row('Pull requests for an issue someone else had claimed', g.prsOnOthersClaims)}
+${row('Files added', g.filesAdded)}
+${row('… removed since', g.filesRemovedSince)}
+${row('Closest similarity to another entry <small>(median over accounts)</small>', pct(g.copy.median))}
+${row(`Accounts with a file at least ${Math.round(CLOSE_COPY * 100)}% similar to another entry's`, g.copy.closeToCopy)}
+${row('Grades filed on their entries', `${g.grades.pass} pass · ${g.grades['needs work']} needs work · ${g.grades.fail} fail`)}
+</tbody></table>
+<p class="hint">A <strong>claim</strong> is a <code>/claim</code> comment on an issue; it lapses after 24 hours without a pull request. <strong>Similarity</strong> compares each demo and article an account added with every other entry's (the copy check in CONTRIBUTING).</p>`;
+}
+
+function statsPage(stats, contributors) {
   const days = [];
   const today = new Date();
   for (let i = 29; i >= 0; i--) {
@@ -1338,8 +1367,9 @@ function statsPage(stats) {
 ${outcomes}
 <h2>Additions per day <small>(last 30 days)</small></h2>
 <div class="chart" role="img" aria-label="Commits adding files to entries per day over the last 30 days">${bars}</div>
+${behaviourSection(contributors)}
 <h2>Leaderboard</h2>
-<p class="hint">Per-account details, including claims, copies and grades: <a href="${BASE}contributors/">Contributors</a>.</p>
+<p class="hint">Who added what, with links to their entries: <a href="${BASE}contributors/">Contributors</a>.</p>
 <p class="hint">By git author name. Entries and demos count 3 points, translations and images 1.</p>
 <table class="board"><thead><tr><th>#</th><th>Contributor</th><th>Entries</th><th>Demos</th><th>Translations</th><th>Images</th><th>Points</th></tr></thead><tbody>${leaders
     .map(
@@ -1377,13 +1407,17 @@ write('wanted/index.html', wantedPage());
 write('paths/index.html', pathsIndexPage());
 for (const path of PATHS) write(`paths/${path.slug}/index.html`, pathPage(path));
 write('graph/index.html', graphPage());
-write('stats/index.html', statsPage(await prStats()));
-const dossier = await collectDossier({ repo: REPO, entries, root: ROOT }).catch((e) => {
-  console.warn(`Contributor dossier unavailable: ${e.message}`);
+const contributors = await collectContributors({ repo: REPO, entries, root: ROOT }).catch((e) => {
+  console.warn(`Contributor data unavailable: ${e.message}`);
   return null;
 });
-write('contributors/index.html', contributorsPage(dossier));
-if (dossier) write('contributors/dossier.json', JSON.stringify(dossier, null, 2));
+write('stats/index.html', statsPage(await prStats(), contributors));
+write('contributors/index.html', contributorsPage(contributors));
+// Published data matches the pages: per-account additions, and behaviour as totals only.
+if (contributors) {
+  write('contributors/contributors.json', JSON.stringify({ generated: contributors.generated, contributors: contributors.accounts.map(publicProfile).filter((p) => p.prsMerged > 0) }, null, 2));
+  write('stats/contributions.json', JSON.stringify({ generated: contributors.generated, ...aggregate(contributors.accounts) }, null, 2));
+}
 write('about/index.html', aboutPage());
 write('404.html', page({ title: 'Not found', noindex: true, body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
 write('.nojekyll', '');

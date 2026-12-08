@@ -1,8 +1,11 @@
-// The contributor dossier: per-account facts about every pull request author.
+// Contributors: who has added what, and how contributions behave overall.
 //
-// Everything here comes from public GitHub data and the repository itself. It is
-// descriptive, not a verdict: numbers and dates, no labels. Accounts listed in
-// optout.yml are left out.
+// Everything here comes from public GitHub data and the repository itself. The site
+// publishes it two ways, and nothing else:
+//   - publicProfile(): what each account added, for the Contributors page (a thank-you).
+//   - aggregate(): claims, removals, similarity and grades summed over all outside
+//     accounts, for the Stats page. These are never shown per account.
+// Accounts listed in optout.yml are left out of both.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
@@ -46,10 +49,11 @@ function copyScore(slug, file, entries) {
 }
 
 /**
- * Collect the dossier. `entries` is the build's Map of loaded entries.
- * Returns { generated, accounts: [...] } or null without a token.
+ * Collect per-account records. `entries` is the build's Map of loaded entries.
+ * Returns { generated, accounts: [...] } or null without a token. The records are
+ * for the build only: publish them through publicProfile() and aggregate().
  */
-export async function collectDossier({ repo, entries, root, token = process.env.GITHUB_TOKEN }) {
+export async function collectContributors({ repo, entries, root, token = process.env.GITHUB_TOKEN }) {
   if (!token) return null;
   const gh = github(token);
   const owner = repo.split('/')[0].toLowerCase();
@@ -170,9 +174,11 @@ export async function collectDossier({ repo, entries, root, token = process.env.
         open: a.prs.filter((p) => !p.closed).length,
       },
       medianHoursToMerge: median(merged.map((p) => hours(p.created, p.merged))),
+      hoursToMerge: merged.map((p) => hours(p.created, p.merged)),
       prsOnOthersClaims: a.prs.filter((p) => p.onOthersClaim).length,
       claims: { total: a.claims.length, withPR: a.claims.filter((c) => c.pr).length, abandoned: a.claims.filter((c) => !c.pr && hours(c.at, new Date().toISOString()) > CLAIM_TTL_HOURS).length },
       medianHoursClaimToPR: median(a.claims.filter((c) => c.hoursToPR !== null).map((c) => c.hoursToPR)),
+      entries: [...new Set(files.filter((f) => f.file === 'index.md' && f.present).map((f) => f.slug))],
       entriesAdded: new Set(files.filter((f) => f.file === 'index.md').map((f) => f.slug)).size,
       filesAdded: files.length,
       filesRemovedSince: files.filter((f) => !f.present).map((f) => `${f.slug}/${f.file}`),
@@ -183,4 +189,52 @@ export async function collectDossier({ repo, entries, root, token = process.env.
   }
   out.sort((x, y) => (y.firstSeen || '').localeCompare(x.firstSeen || ''));
   return { generated: new Date().toISOString(), accounts: out };
+}
+
+/** What the Contributors page shows for one account: what they added, and nothing else. */
+export function publicProfile(a) {
+  return {
+    login: a.login,
+    maintainer: !!a.maintainer,
+    firstTimeContributor: !!a.firstTimeContributor,
+    firstSeen: a.firstSeen || null,
+    entries: a.entries || [],
+    filesAdded: a.filesAdded || 0,
+    prsMerged: (a.prs?.mergedAuto || 0) + (a.prs?.mergedByMaintainer || 0),
+  };
+}
+
+/** Similarity at or above this counts as "close to a copy" in the aggregate. */
+export const CLOSE_COPY = 0.5;
+
+/**
+ * Totals over outside (non-maintainer) accounts, for the Stats page. No logins, and
+ * nothing that is listed per account.
+ */
+export function aggregate(accounts) {
+  const outside = accounts.filter((a) => !a.maintainer);
+  const sum = (f) => outside.reduce((n, a) => n + (f(a) || 0), 0);
+  const known = (f) => outside.map(f).filter((x) => x !== null && x !== undefined);
+  const copies = known((a) => a.highestCopyScore);
+  return {
+    accounts: outside.length,
+    firstTimeContributors: outside.filter((a) => a.firstTimeContributor).length,
+    medianAccountAgeDays: median(known((a) => a.accountAgeDaysAtFirst)),
+    prs: {
+      opened: sum((a) => a.prs.opened),
+      mergedAuto: sum((a) => a.prs.mergedAuto),
+      mergedByMaintainer: sum((a) => a.prs.mergedByMaintainer),
+      closedUnmerged: sum((a) => a.prs.closedUnmerged),
+      open: sum((a) => a.prs.open),
+    },
+    // Over individual merged pull requests, so one busy account doesn't count once.
+    medianHoursToMerge: median(outside.flatMap((a) => a.hoursToMerge || [])),
+    claims: { total: sum((a) => a.claims.total), withPR: sum((a) => a.claims.withPR), abandoned: sum((a) => a.claims.abandoned) },
+    medianHoursClaimToPR: median(known((a) => a.medianHoursClaimToPR)),
+    prsOnOthersClaims: sum((a) => a.prsOnOthersClaims),
+    filesAdded: sum((a) => a.filesAdded),
+    filesRemovedSince: sum((a) => a.filesRemovedSince.length),
+    copy: { accountsMeasured: copies.length, median: median(copies), closeToCopy: copies.filter((x) => x >= CLOSE_COPY).length },
+    grades: { pass: sum((a) => a.grades.pass), 'needs work': sum((a) => a.grades['needs work']), fail: sum((a) => a.grades.fail) },
+  };
 }
