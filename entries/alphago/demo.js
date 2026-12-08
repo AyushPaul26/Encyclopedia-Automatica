@@ -75,16 +75,15 @@ function mostVisited(order) {
   return { counts, best };
 }
 
-// How often repeated searches (new random outcomes each time) end up playing the best move.
-function successRate(sims, prior, seed) {
-  let hits = 0;
-  for (let k = 0; k < TRIALS; k++) if (mostVisited(search(sims, prior, rng(seed * 1000 + k))).best === BEST) hits++;
-  return hits / TRIALS;
+// One repeated search (seeded, so the same settings give the same answer): did it end on the best move?
+function trial(sims, prior, seed, k) {
+  return mostVisited(search(sims, prior, rng(seed * 1000 + k))).best === BEST;
 }
 
 // ---------- Controls ----------
 
-const state = { seed: 1, order: [], counts: [], shown: 0, played: 0, rate: 0, flatRate: 0, prior: [], sims: 100 };
+const state = { seed: 1, order: [], counts: [], shown: 0, played: 0, rate: null, flatRate: null, prior: [], sims: 100, text1: '', text2: '' };
+const flatCache = new Map(); // flat-prior success rates, by number of simulations and seed
 
 function addSlider(text, min, max, step, value, format) {
   const input = Object.assign(document.createElement('input'), { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
@@ -119,36 +118,79 @@ revealWhenSized();
 
 // ---------- Running a search ----------
 
-let animating = false, last = 0;
+let animating = false, last = 0, job = 0;
 
 function run() {
   const sims = Number(simsInput.value), quality = Number(qualityInput.value) / 100, misled = misledBox.checked;
   const prior = makePrior(quality, misled);
   const order = search(sims, prior, rng(state.seed * 7919 + 1));
   const { counts, best } = mostVisited(order);
-  Object.assign(state, {
-    sims, prior, order, counts, played: best, shown: calmMotion ? sims : 0,
-    rate: successRate(sims, prior, state.seed),
-    flatRate: successRate(sims, makePrior(0, false), state.seed),
-  });
-  describe(quality, misled);
+  Object.assign(state, { sims, prior, order, counts, played: best, shown: calmMotion ? sims : 0, rate: null, flatRate: null });
+  state.quality = quality;
+  state.misled = misled;
+  updateTable();
+  startStats(sims, prior, quality);
   if (!animating) { animating = true; last = performance.now(); requestAnimationFrame(tick); }
   draw();
 }
 
+// The repeated searches take a few tens of milliseconds at most, so they run in small chunks that
+// leave the page free, and a newer input cancels an older job. The summary is updated once, at the end.
+function startStats(sims, prior, quality) {
+  const id = ++job, seed = state.seed, flatKey = sims + ':' + seed;
+  const flat = makePrior(0, false);
+  let k = 0, hits = 0, flatHits = 0;
+  const needFlat = quality > 0 && !flatCache.has(flatKey);
+  const step = () => {
+    if (id !== job) return;
+    const stop = Math.min(TRIALS, k + 25);
+    for (; k < stop; k++) {
+      if (trial(sims, prior, seed, k)) hits++;
+      if (needFlat && trial(sims, flat, seed, k)) flatHits++;
+    }
+    if (k < TRIALS) { setTimeout(step, 0); return; }
+    state.rate = hits / TRIALS;
+    if (needFlat) flatCache.set(flatKey, flatHits / TRIALS);
+    if (quality === 0) flatCache.set(flatKey, state.rate);
+    if (flatCache.size > 200) flatCache.clear();
+    state.flatRate = quality === 0 ? state.rate : flatCache.get(flatKey);
+    describe();
+    draw();
+  };
+  setTimeout(step, 0);
+}
+
 const pct = (x) => Math.round(100 * x) + '%';
 
-function describe(quality, misled) {
-  const s = state, visits = s.counts.map((n, i) => `${LETTERS[i]} ${n}`).join(', ');
+function describe() {
+  const s = state, quality = s.quality, misled = s.misled;
   const verdict = s.played === BEST ? `the best move, ${LETTERS[BEST]}` : `not the best move (${LETTERS[BEST]})`;
   const policy = quality === 0 ? `a flat prior (no policy network)${misled ? ', which has nothing to mislead' : ''}` : `a policy network of quality ${pct(quality)}${misled ? ' that trusts the wrong move' : ''}`;
   s.text1 = `Plays move ${LETTERS[s.played]}: ${verdict}.`;
   s.text2 = quality === 0
     ? `Best move chosen in ${pct(s.rate)} of ${TRIALS} repeated searches.`
     : `Best move chosen in ${pct(s.rate)} of ${TRIALS} repeated searches; with a flat prior, ${pct(s.flatRate)}.`;
-  summary.value = `${s.sims} simulations with ${policy}. ${s.text1} ${s.text2} Prior on ${LETTERS[BEST]}: ${pct(s.prior[BEST])}. Visits: ${visits}.`;
+  const details = s.counts.map((n, i) => `${LETTERS[i]}: prior ${pct(s.prior[i])}, true win chance ${Math.round(100 * WIN[i])}%, ${n} visits`).join('; ');
+  summary.value = `${s.sims} simulations with ${policy}. ${s.text1} ${s.text2}`;
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Toy tree search at one position. ' + summary.value);
+  canvas.setAttribute('aria-label', `Toy tree search at one position. ${summary.value} Per move, ${details}. The best move is ${LETTERS[BEST]}.`);
+}
+
+// The same numbers as a real table, for screen readers and for small screens where canvas text shrinks.
+const table = document.createElement('table');
+const tableBox = document.createElement('details');
+tableBox.style.flexBasis = '100%';
+const tableTitle = document.createElement('summary');
+tableTitle.textContent = 'Show the numbers for each move';
+tableBox.append(tableTitle, table);
+controls.append(tableBox);
+function updateTable() {
+  const rows = ['<tr><th scope="col">Move</th><th scope="col">Prior P</th><th scope="col">True win chance</th><th scope="col">Visits</th></tr>'];
+  for (let i = 0; i < MOVES; i++) {
+    rows.push(`<tr><th scope="row">${LETTERS[i]}${i === BEST ? ' (best)' : ''}</th><td>${pct(state.prior[i])}</td><td>${Math.round(100 * WIN[i])}%</td><td>${state.counts[i]} of ${state.sims}</td></tr>`);
+  }
+  table.innerHTML = rows.join('');
+  table.style.fontSize = '14px';
 }
 
 // ---------- Drawing ----------
@@ -170,7 +212,7 @@ function bars(values, base, scale, cap, color, labelOf, strong) {
     ctx.fillStyle = isStrong ? RUST : color;
     ctx.fillRect(cx(i) - 16, base - h, 32, h);
     if (isStrong) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(cx(i) - 16, base - h, 32, h); }
-    text(labelOf(values[i]), cx(i), base - h - 5, 14, isStrong ? RUST : INK, 'center', isStrong ? 700 : 400);
+    text(labelOf(values[i]), cx(i), base - h - 5, 16, isStrong ? RUST : INK, 'center', isStrong ? 700 : 400);
   }
   ctx.strokeStyle = RULE; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(X0, base + 0.5); ctx.lineTo(X0 + COL * MOVES, base + 0.5); ctx.stroke();
@@ -182,26 +224,26 @@ function draw() {
   for (let t = 0; t < Math.floor(s.shown); t++) visible[s.order[t]]++;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   text('Where does a search spend its simulations?', 18, 24, 17, INK, 'left', 700);
-  text('A toy position with 12 moves. Each simulation plays one game out: win (+1) or loss (-1).', 18, 44, 14, MUTED);
+  text('12 candidate moves. Each simulation plays a game out: win (+1) or loss (-1).', 18, 46, 16, MUTED);
 
-  text('Policy prior P: the network’s first guess', 18, 74, 14, VIOLET, 'left', 700);
+  text('Policy prior P: the network’s first guess', 18, 74, 16, VIOLET, 'left', 700);
   bars(s.prior, 146, 150, 46, VIOLET, (p) => pct(p), -1);
 
   const shownCount = Math.floor(s.shown);
-  text(`Visits: share of the ${s.sims} simulations (${shownCount} done)`, 18, 168, 14, TEAL, 'left', 700);
-  if (done) text(`most visited: ${LETTERS[s.played]}`, 710, 168, 14, RUST, 'right', 700);
+  text(`Visits: share of the ${s.sims} simulations (${shownCount} done)`, 18, 168, 16, TEAL, 'left', 700);
+  if (done) text(`most visited: ${LETTERS[s.played]}`, 710, 168, 16, RUST, 'right', 700);
   bars(visible.map((n) => n / s.sims), 288, 100, 100, TEAL, (v) => pct(v), done ? s.played : -1);
 
   text('move', X0 - 8, 310, 15, MUTED, 'right');
-  text('true win %', X0 - 8, 332, 14, MUTED, 'right');
+  text('true win %', X0 - 8, 332, 15, MUTED, 'right');
   for (let i = 0; i < MOVES; i++) {
     text(LETTERS[i], cx(i), 310, 16, INK, 'center', 700);
-    text(Math.round(100 * WIN[i]) + '%', cx(i), 332, 14, i === BEST ? TEAL : MUTED, 'center', i === BEST ? 700 : 400);
+    text(Math.round(100 * WIN[i]) + '%', cx(i), 332, 15, i === BEST ? TEAL : MUTED, 'center', i === BEST ? 700 : 400);
   }
-  text('▲ best', cx(BEST), 349, 14, TEAL, 'center', 700);
+  text('▲ best', cx(BEST), 350, 15, TEAL, 'center', 700);
 
-  text(done ? s.text1 : 'Searching…', 18, 372, 14, INK, 'left', 700);
-  text(done ? s.text2 : '', 18, 392, 14, MUTED);
+  text(done ? s.text1 : 'Searching…', 18, 372, 16, INK, 'left', 700);
+  text(!done ? '' : s.rate === null ? 'Counting repeated searches\u2026' : s.text2, 18, 392, 16, MUTED);
 }
 
 function tick(now) {
