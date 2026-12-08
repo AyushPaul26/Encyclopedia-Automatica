@@ -250,7 +250,7 @@ const sliders = [
   ['Bias b', -60, 60],
 ].map(([name, min, max], i) => {
   const input = el('input', { type: 'range', min: String(min), max: String(max), step: '1', value: String(state.t[i]) });
-  input.setAttribute('aria-label', `${name}, from ${min / 10} to ${max / 10}`);
+  input.setAttribute('aria-label', `${name}, from ${fmt(min)} to ${fmt(max)}`);
   const out = el('output', { value: fmt(state.t[i]) });
   input.addEventListener('input', () => {
     state.t[i] = Math.round(Number(input.value));
@@ -304,6 +304,7 @@ function refresh() {
   sliders.forEach((s, i) => {
     s.input.value = String(state.t[i]);
     s.out.value = fmt(state.t[i]);
+    s.input.setAttribute('aria-valuetext', fmt(state.t[i]));
   });
   res.rows.forEach((r, i) => {
     const c = cells[i];
@@ -318,7 +319,7 @@ function refresh() {
   });
   let msg;
   if (res.correct === 4) msg = `${g.label}: all 4 rows correct. This neuron computes ${g.label}.`;
-  else if (state.gate === 'XOR') msg = `XOR: ${res.correct} of 4 rows correct. No weights can get all four: the best any single neuron can do is 3.`;
+  else if (state.gate === 'XOR') msg = `XOR: ${res.correct} of 4 rows correct. No weights can get all four: the best a single step or sigmoid neuron can do is 3.`;
   else msg = `${g.label}: ${res.correct} of 4 rows correct. Move the sliders until all four match.`;
   status.textContent = msg;
   clearTimeout(liveTimer);

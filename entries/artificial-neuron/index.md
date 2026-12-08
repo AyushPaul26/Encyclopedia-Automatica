@@ -20,7 +20,7 @@ Geometrically, the points where $z = 0$ form a straight line when there are two 
 
 Let the inputs be 0 or 1 and use the step function. With weights $w_1 = w_2 = 1$ and bias $b = -1.5$, the four input pairs $(0,0)$, $(1,0)$, $(0,1)$, $(1,1)$ give $z = -1.5, -0.5, -0.5, 0.5$, so the outputs are 0, 0, 0, 1: the neuron computes AND. Changing only the bias to $-0.5$ gives sums $-0.5, 0.5, 0.5, 1.5$ and outputs 0, 1, 1, 1: OR. One input with weight $-1$ and bias $0.5$ outputs 1 for input 0 and 0 for input 1: NOT. Since AND, OR and NOT can be combined into any logical function, a network of such neurons can compute any of them.
 
-A single neuron cannot compute XOR, which outputs 1 when exactly one input is 1. Suppose a step-function neuron could. The rows $(0,0)$ and $(1,1)$ need $b \le 0$ and $w_1 + w_2 + b \le 0$. The rows $(1,0)$ and $(0,1)$ need $w_1 + b > 0$ and $w_2 + b > 0$. Adding the last two gives $w_1 + w_2 + 2b > 0$, so $w_1 + w_2 + b > -b \ge 0$, contradicting the second requirement. In the demo above, the best score for XOR stops at three rows out of four. This [XOR problem](entry:xor-problem) is a case of a general limit: one neuron can only separate classes that a single straight line can divide, called [linearly separable](entry:linear-separability) classes.
+A single step-function neuron cannot compute XOR, which outputs 1 when exactly one input is 1. Suppose one could. The rows $(0,0)$ and $(1,1)$ need $b \le 0$ and $w_1 + w_2 + b \le 0$. The rows $(1,0)$ and $(0,1)$ need $w_1 + b > 0$ and $w_2 + b > 0$. Adding the last two gives $w_1 + w_2 + 2b > 0$, so $w_1 + w_2 + b > -b \ge 0$, contradicting the second requirement. In the demo above, the best score for XOR stops at three rows out of four. This [XOR problem](entry:xor-problem) is a case of a general limit: a neuron with a step activation, or a sigmoid read at 0.5, can only separate classes that a single straight line can divide, called [linearly separable](entry:linear-separability) classes. The limit belongs to those activations, not to every possible $\varphi$. With the activation $\varphi(z) = |z|$ and weights $(1, -1)$, zero bias, one neuron outputs XOR exactly, but such non-monotonic activations are rare in practice.
 
 ## From logic to learning
 
@@ -42,6 +42,6 @@ The same notes call this model very coarse: real neurons come in many types, den
 
 ## Limits and misconceptions
 
-- **One neuron is a linear classifier.** Its decision boundary is a hyperplane, so it cannot separate classes that need a curved or disconnected boundary. Layers with nonlinear activations add that power.
+- **A step or sigmoid neuron is a linear classifier.** Its decision boundary is a hyperplane, so it cannot separate classes that need a curved or disconnected boundary. Layers with nonlinear activations add that power.
 - **The output is not automatically a probability.** A sigmoid neuron can be read as the probability of one class, and with the [cross-entropy](entry:cross-entropy) loss it becomes [logistic regression](entry:logistic-regression) (CS231n). The reading comes from the loss chosen, not from the sigmoid alone.
 - **"Neuron" is a name, not a claim.** A unit called a neuron does not work as a brain cell does.

@@ -7,7 +7,7 @@ infobox:
   also_known_as: "Unit"
   introduced_by: "Warren McCulloch and Walter Pitts (threshold-logic model of a nerve cell)"
   year: "1943 (McCulloch and Pitts); 1958 (a version that learns its weights, Rosenblatt)"
-  key_results: "A single neuron with a step or sigmoid activation separates inputs with one straight line (a hyperplane), so it cannot compute XOR"
+  key_results: "A single neuron with a step activation, or a sigmoid read at 0.5, separates inputs with one straight line (a hyperplane), so it cannot compute XOR"
   used_in: "Every layer of a feed-forward neural network, such as a multilayer perceptron"
 tags: [neural-networks, foundations, deep-learning, history]
 related: [activation-function, perceptron, multilayer-perceptron, gradient-descent, linear-separability, xor-problem, logistic-regression, backpropagation]
