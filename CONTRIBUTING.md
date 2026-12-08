@@ -138,6 +138,17 @@ steps:                      # 3–20 steps
 
 Each `why` says why the step comes at that point in the route. Steps that name missing entries appear as "not written yet", with a link to ask for them, so a path is also a to-do list. New paths and changes to paths are reviewed by a maintainer. The `create-learning-path` skill describes how to design a good one.
 
+## Claiming an issue
+
+- Comment **`/claim`** on an issue to work on it (or just say so: "I'd like to work on this" counts too). It gets the `claimed` label and the bot tells you until when.
+- A claim lasts **24 hours**. Open a pull request that says `Closes #N` before then to keep it; otherwise it lapses and the issue is free again. Comment **`/unclaim`** to release it sooner.
+- You can hold **2 claims at a time**. Finish or release one before claiming another.
+- A pull request for an issue someone else has claimed is labelled `competing-pr`. It can still be reviewed, but claiming first is the safer bet.
+
+## Keeping a pull request open
+
+If a maintainer requests changes, push a commit that addresses them within **24 hours**, or the pull request is closed automatically. The same goes for the robot's requirements (the AI disclosure and the self-review): fix them within 24 hours of its comment. A closed pull request can be opened again as a new one with the changes.
+
 ## Did you know
 
 The main page shows a few "Did you know…" facts every day, taken from the optional `hook` field in each entry's `meta.yml`. A good hook:
