@@ -1,0 +1,31 @@
+title: Artificial Neuron
+summary: A small function that multiplies its inputs by weights, adds a bias and passes the total through an activation function. Neural networks are built by wiring many of them together.
+hook: "one **artificial neuron** is just a weighted sum and a threshold, yet copying one detailed computer model of a real cortical neuron took a network five to eight layers deep in a 2021 study"
+kind: concept
+infobox:
+  field: "Machine learning, neural networks"
+  also_known_as: "Unit"
+  introduced_by: "Warren McCulloch and Walter Pitts (threshold-logic model of a nerve cell)"
+  year: "1943 (McCulloch and Pitts); 1958 (a version that learns its weights, Rosenblatt)"
+  key_results: "A single neuron with a step or sigmoid activation separates inputs with one straight line (a hyperplane), so it cannot compute XOR"
+  used_in: "Every layer of a feed-forward neural network, such as a multilayer perceptron"
+tags: [neural-networks, foundations, deep-learning, history]
+related: [activation-function, perceptron, multilayer-perceptron, gradient-descent, linear-separability, xor-problem, logistic-regression, backpropagation]
+sources:
+  - title: "McCulloch & Pitts (1943), A logical calculus of the ideas immanent in nervous activity, Bulletin of Mathematical Biophysics 5, 115-133"
+    url: https://doi.org/10.1007/BF02478259
+  - title: "Rosenblatt (1958), The perceptron: A probabilistic model for information storage and organization in the brain, Psychological Review 65(6), 386-408"
+    url: https://doi.org/10.1037/h0042519
+  - title: "Widrow & Hoff (1960), Adaptive Switching Circuits, Stanford Electronics Laboratories Technical Report 1553-1"
+    url: https://apps.dtic.mil/sti/tr/pdf/AD0241531.pdf
+  - title: "Rumelhart, Hinton & Williams (1986), Learning representations by back-propagating errors, Nature 323, 533-536"
+    url: https://doi.org/10.1038/323533a0
+  - title: "Goodfellow, Bengio & Courville (2016), Deep Learning, chapter 1: Introduction, section 1.2.1"
+    url: https://www.deeplearningbook.org/contents/intro.html
+  - title: "Stanford CS231n course notes, Neural Networks Part 1: Setting up the Architecture"
+    url: https://cs231n.github.io/neural-networks-1/
+  - title: "Beniaguev, Segev & London (2021), Single cortical neurons as deep artificial neural networks, Neuron 109(17), 2727-2739"
+    url: https://doi.org/10.1016/j.neuron.2021.07.002
+demo:
+  title: Hunt for the weights of a logic gate
+  description: Drag the weight and bias sliders until one neuron reproduces the chosen gate on all four input rows, then switch to XOR and see that no setting gets all four right.
