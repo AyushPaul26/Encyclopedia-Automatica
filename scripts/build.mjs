@@ -1306,7 +1306,7 @@ function behaviourSection(contributors) {
 <h2 id="behaviour">How contributions behave</h2>
 <p class="hint">Totals over the ${g.accounts} outside account${g.accounts === 1 ? '' : 's'} that ${g.accounts === 1 ? 'has' : 'have'} opened a pull request or claimed an issue. Maintainers and accounts in <code>optout.yml</code> are not counted, and none of this is published per account.</p>
 <table class="board"><thead><tr><th>Measure</th><th>Total</th></tr></thead><tbody>
-${row('First-time contributors on GitHub', g.firstTimeContributors)}
+${row('First-time contributors to this repository', g.firstTimeContributors)}
 ${row('Account age at first contribution <small>(median)</small>', g.medianAccountAgeDays === null ? '—' : `${Math.round(g.medianAccountAgeDays)} days`)}
 ${row('Pull requests opened', g.prs.opened)}
 ${row('… merged by the robot', g.prs.mergedAuto)}
