@@ -1,0 +1,31 @@
+title: Backpropagation
+summary: The procedure that finds how much every weight in a neural network contributes to its error, by running the network forward and then sweeping the error signal backward with the chain rule.
+hook: "**backpropagation** finds how much every weight in a network affects its error in roughly the cost of two forward passes, where testing the weights one at a time needs a pass for each"
+kind: algorithm
+infobox:
+  task: "Computing the gradient of a loss with respect to every weight of a layered neural network"
+  introduced_by: "Contested: reverse mode described by Linnainmaa (1970, 1976); applied to neural nets by Werbos (by his account, 1974); popularised by Rumelhart et al. (1986)"
+  year: "1970 to 1986 (see the history section)"
+  key_parameters: "None of its own; the optimiser that uses the gradients has settings such as the learning rate"
+  guarantee: "Gradient for every weight at a cost of the same order as a forward pass; gradient descent is not guaranteed to find a global minimum"
+  variants: "Backpropagation through time for recurrent networks; general reverse-mode automatic differentiation"
+tags: [neural-networks, training, foundations, optimization, history]
+related: [gradient-descent, activation-function, perceptron, multilayer-perceptron, loss-function, vanishing-gradient-problem, stochastic-gradient-descent, recurrent-neural-network]
+sources:
+  - title: "Rumelhart, Hinton & Williams (1986), Learning representations by back-propagating errors, Nature 323, 533-536"
+    url: https://doi.org/10.1038/323533a0
+  - title: "Goodfellow, Bengio & Courville (2016), Deep Learning, chapter 6: Deep Feedforward Networks (section 6.5, Back-Propagation and Other Differentiation Algorithms)"
+    url: https://www.deeplearningbook.org/contents/mlp.html
+  - title: "Baydin, Pearlmutter, Radul & Siskind (2018), Automatic Differentiation in Machine Learning: a Survey, Journal of Machine Learning Research 18(153)"
+    url: https://jmlr.org/papers/v18/17-468.html
+  - title: "Griewank (2012), Who Invented the Reverse Mode of Differentiation?, Documenta Mathematica, Extra Volume: Optimization Stories, 389-400"
+    url: https://emis.univie.ac.at/journals/DMJDMV/vol-ismp/52_griewank-andreas-b.html
+  - title: "Linnainmaa (1976), Taylor expansion of the accumulated rounding error, BIT Numerical Mathematics 16(2), 146-160"
+    url: https://doi.org/10.1007/BF01931367
+  - title: "Werbos (1990), Backpropagation through time: what it does and how to do it, Proceedings of the IEEE 78(10), 1550-1560"
+    url: https://doi.org/10.1109/5.58337
+  - title: "Nielsen (2015), Neural Networks and Deep Learning, chapter 2: How the backpropagation algorithm works, section 2.3 (LibreTexts copy; the author's own site has taken the book down)"
+    url: https://eng.libretexts.org/Bookshelves/Computer_Science/Applied_Programming/Neural_Networks_and_Deep_Learning_(Nielsen)/02%3A_How_the_Backpropagation_Algorithm_Works/2.03%3A_The_backpropagation_algorithm
+demo:
+  title: Send the error backward through a tiny network
+  description: Run the forward pass, then the backward pass, and compare each backpropagation gradient with a brute-force finite-difference estimate. Then update the weights, or train for 100 updates, and watch the loss fall faster or slower with the learning rate.
