@@ -81,12 +81,18 @@ async function ciPassed(sha) {
  * after CI finished. A check that never appears stops being waited for.
  */
 async function copilotPending(sha) {
-  const res = await gh.request('GET', `/repos/{repo}/commits/${sha}/check-runs?filter=latest&per_page=100`);
-  if (!res.ok) return true; // can't tell: wait for the next run rather than merge unreviewed
-  const runs = res.data.check_runs || [];
-  const copilot = runs.filter((r) => r.name === COPILOT_CHECK);
+  // Each lookup asks for one check by name, so neither depends on how many other checks a
+  // commit has (a list of all of them would be paged).
+  const named = async (name) => {
+    const res = await gh.request('GET', `/repos/{repo}/commits/${sha}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest&per_page=100`);
+    return res.ok ? (res.data.check_runs || []).filter((r) => r.name === name) : null;
+  };
+  const copilot = await named(COPILOT_CHECK);
+  if (copilot === null) return true; // can't tell: wait for the next run rather than merge unreviewed
   if (copilot.length) return copilot.some((r) => r.status !== 'completed');
-  const ciDone = runs.filter((r) => r.name === 'check' && r.app?.slug === 'github-actions').map((r) => r.completed_at).filter(Boolean).sort().at(-1);
+  const ci = await named('check');
+  if (ci === null) return true;
+  const ciDone = ci.filter((r) => r.app?.slug === 'github-actions').map((r) => r.completed_at).filter(Boolean).sort().at(-1);
   if (!ciDone) return false; // no time to measure from
   return (now() - new Date(ciDone)) / 60000 < COPILOT_GRACE_MINUTES;
 }

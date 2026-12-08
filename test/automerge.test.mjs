@@ -459,3 +459,12 @@ test("a maintainer's own pull request waits for Copilot too", async () => {
   const r = await run(w);
   assert.deepEqual(merges(r.calls), []);
 });
+
+test("a running Copilot check is found however many other checks the commit has", async () => {
+  const others = Array.from({ length: 150 }, (_, i) => ({ name: `other-${i}`, app: { slug: 'some-app' }, status: 'completed', conclusion: 'success', completed_at: '2026-12-08T09:00:00Z' }));
+  const r = await run(one([...others, ci('2026-12-08T10:00:00Z'), copilot('in_progress')]));
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls), []);
+  const lookups = r.calls.filter((c) => c.method === 'GET' && c.path.endsWith('/check-runs'));
+  assert.ok(lookups.length >= 2);
+});
