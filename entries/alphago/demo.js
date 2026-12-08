@@ -140,7 +140,8 @@ function startStats(sims, prior, quality) {
   const id = ++job, seed = state.seed, flatKey = sims + ':' + seed;
   const flat = makePrior(0, false);
   let k = 0, hits = 0, flatHits = 0;
-  const needFlat = quality > 0 && !flatCache.has(flatKey);
+  const cachedFlat = flatCache.get(flatKey);
+  const needFlat = quality > 0 && cachedFlat === undefined;
   const step = () => {
     if (id !== job) return;
     const stop = Math.min(TRIALS, k + 25);
@@ -150,10 +151,11 @@ function startStats(sims, prior, quality) {
     }
     if (k < TRIALS) { setTimeout(step, 0); return; }
     state.rate = hits / TRIALS;
-    if (needFlat) flatCache.set(flatKey, flatHits / TRIALS);
-    if (quality === 0) flatCache.set(flatKey, state.rate);
-    if (flatCache.size > 200) flatCache.clear();
-    state.flatRate = quality === 0 ? state.rate : flatCache.get(flatKey);
+    if (quality === 0) state.flatRate = state.rate;
+    else if (needFlat) state.flatRate = flatHits / TRIALS;
+    else state.flatRate = cachedFlat;
+    flatCache.set(flatKey, state.flatRate);
+    if (flatCache.size > 200) flatCache.delete(flatCache.keys().next().value); // forget the oldest entry
     describe();
     draw();
   };
