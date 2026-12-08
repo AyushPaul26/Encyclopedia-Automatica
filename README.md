@@ -24,7 +24,7 @@ Every page of the site is a folder in [`entries/`](entries/). Add a folder in a 
 ```
 your PR ──▶ CI (validate · build · run demos in a headless browser)
               │
-              ├─ only adds files to one entries/<slug>/ folder ──▶ approved by a reviewer ──▶ merged automatically ──▶ site redeploys
+              ├─ only adds files to one entries/<slug>/ folder ──▶ approved by a reviewer ──▶ best of the attempts after 24 h ──▶ merged ──▶ site redeploys
               │
               └─ anything else ──▶ labelled needs-review, waits for a human
 ```

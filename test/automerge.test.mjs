@@ -261,3 +261,75 @@ test("a maintainer's PR needs no original prompt; anyone else's does", async () 
   assert.deepEqual(merges(calls), ['/repos/o/r/pulls/1/merge']);
   assert.ok(calls.some((c) => c.path === '/repos/o/r/issues/2/labels' && c.body.labels[0] === 'needs-disclosure'));
 });
+
+// ---------------------------------------------------------------------------
+// Best of several
+// ---------------------------------------------------------------------------
+const graded = (score) =>
+  [`## ${RUBRICS.article.heading}: entries/x/`, '', 'Verdict: **pass**', '', '| Criterion | Score | Reason |', '|---|---|---|', ...RUBRICS.article.criteria.map((c) => `| ${c} | ${score} | ok |`)].join('\n');
+const entryFiles = (slug) => [added(`entries/${slug}/index.md`), added(`entries/${slug}/meta.yml`)];
+const rivals = () => ({
+  prs: [pr(1, { created_at: '2026-12-08T06:00:00Z' }), pr(2, { created_at: '2026-12-08T09:00:00Z' })],
+  files: { 1: entryFiles('x'), 2: entryFiles('x') },
+  checks: { [sha(1)]: green, [sha(2)]: green },
+  reviews: { 1: [{ ...approval(sha(1)), body: graded(4) }], 2: [{ ...approval(sha(2)), body: graded(5) }] },
+});
+const labelled = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/labels`).flatMap((c) => c.body.labels);
+const told = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/comments`).map((c) => c.body.body).join('\n');
+
+test('attempts at the same entry are collected for 24 hours before anything merges', async () => {
+  const r = await run({ ...rivals(), env: { AUTOMERGE_NOW: '2026-12-08T20:00:00Z' } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls), []);
+  assert.deepEqual(labelled(r.calls, 1), ['collecting']);
+  assert.deepEqual(labelled(r.calls, 2), ['collecting']);
+  assert.match(told(r.calls, 2), /collected until \*\*2026-12-09 06:00 UTC\*\*/);
+});
+
+test('an attempt already told it is being collected is not told again', async () => {
+  const w = rivals();
+  w.prs.forEach((p) => (p.labels = [{ name: 'collecting' }]));
+  const r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-08T20:00:00Z' } });
+  assert.equal(told(r.calls, 1), '');
+});
+
+test('after the window, the best-reviewed attempt is merged and the other is labelled, not closed', async () => {
+  const r = await run({ ...rivals(), env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/2/merge']);
+  assert.match(told(r.calls, 2), /chosen from 2 attempts/);
+  assert.deepEqual(labelled(r.calls, 1), ['not-selected']);
+  assert.match(told(r.calls, 1), /#2 was merged on its review grade/);
+  assert.ok(!r.calls.some((c) => c.method === 'PATCH'), 'nothing is closed');
+});
+
+test('on equal grades the earliest attempt wins, and an unapproved attempt cannot', async () => {
+  const w = rivals();
+  w.reviews[2][0].body = graded(4);
+  let r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge']);
+  w.reviews[1] = [review('COMMENTED', sha(1))];
+  r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/2/merge']);
+});
+
+test('a not-selected pull request is left alone afterwards', async () => {
+  const r = await run({ prs: [pr(1, { labels: [{ name: 'not-selected' }], mergeable: false })], files: { 1: entryFiles('x') }, checks: { [sha(1)]: green } });
+  assert.deepEqual(merges(r.calls), []);
+  assert.equal(told(r.calls, 1), '');
+});
+
+test("a maintainer's pull request neither waits nor competes; different translations don't compete", async () => {
+  const r = await run({
+    prs: [
+      pr(1, { created_at: '2026-12-08T06:00:00Z', author_association: 'OWNER' }),
+      pr(2, { created_at: '2026-12-01T06:00:00Z' }),
+      pr(3, { created_at: '2026-12-01T07:00:00Z' }),
+    ],
+    files: { 1: entryFiles('x'), 2: [added('entries/y/index.fr.md')], 3: [added('entries/y/index.es.md')] },
+    checks: { [sha(1)]: green, [sha(2)]: green, [sha(3)]: green },
+    env: { AUTOMERGE_NOW: '2026-12-08T07:00:00Z' },
+  });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls).sort(), ['/repos/o/r/pulls/1/merge', '/repos/o/r/pulls/2/merge', '/repos/o/r/pulls/3/merge']);
+});

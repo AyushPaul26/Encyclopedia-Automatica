@@ -1,4 +1,5 @@
-// Merge every open content-lane pull request whose CI passed and that a maintainer approved.
+// Merge open content-lane pull requests whose CI passed and that a maintainer approved.
+// When several pull requests attempt the same thing, the best-reviewed one is merged.
 //
 // Runs from .github/workflows/automerge.yml with write access: after each CI run,
 // every 15 minutes, and on demand. Each run sweeps ALL open PRs rather than only the
@@ -21,18 +22,29 @@
 // It must also carry a self-review: the grade-article and/or grade-demo report for what it
 // adds (scripts/lib/selfreview.mjs). Missing or inconsistent ones get `needs-self-review`.
 //
-// Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional)
+// Best of several: outside pull requests that add the same thing (the same entry, or the same
+// demo or translation of an entry) are collected for COLLECT_HOURS after the first one was
+// opened. Then the approved one whose approving review gave the highest grade is merged
+// (earliest first on a tie), and the others are labelled `not-selected`. Nothing is closed.
+// Maintainers' own pull requests don't wait and don't compete. See scripts/lib/selection.mjs.
+//
+// Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional),
+// COLLECT_HOURS (optional, default 24), AUTOMERGE_NOW (tests)
 
 import { classifyPR } from './lib/rules.mjs';
 import { client } from './lib/github.mjs';
 import { parseDisclosure, DISCLOSURE_TEMPLATE } from './lib/disclosure.mjs';
 import { checkSelfReview, RUBRICS } from './lib/selfreview.mjs';
+import { COLLECT_HOURS, groupKey, pickWinner, reviewScore, windowEnd } from './lib/selection.mjs';
 
 const gh = client();
 const [OWNER, NAME] = gh.repo.split('/');
 const SITE_URL = (process.env.SITE_URL || `https://${OWNER.toLowerCase()}.github.io/${NAME}/`).replace(/\/?$/, '/');
 const MAX_MERGES = Number(process.env.MAX_MERGES || 25);
-const SKIP_LABELS = new Set(['no-automerge', 'needs-review']);
+const SKIP_LABELS = new Set(['no-automerge', 'needs-review', 'not-selected']);
+const HOURS = process.env.COLLECT_HOURS === undefined || process.env.COLLECT_HOURS === '' ? COLLECT_HOURS : Number(process.env.COLLECT_HOURS);
+const now = () => new Date(process.env.AUTOMERGE_NOW || Date.now());
+const fmt = (d) => d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 const log = (...a) => console.log(...a);
 const clean = (s) => String(s).replace(/[\r\n]/g, ' ').slice(0, 300);
 const comment = (n, body) => gh.request('POST', `/repos/{repo}/issues/${n}/comments`, { body });
@@ -56,9 +68,10 @@ const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
  * outstanding? Each reviewer's latest APPROVED / CHANGES_REQUESTED / DISMISSED review
  * counts; plain comments don't change it. An approval of an older commit doesn't count,
  * so pushing new commits after an approval needs a new one.
+ * Returns { ok, body }: body is the text of the approving review, where the grade is.
  */
 async function approved(pr) {
-  if (MAINTAINERS.has(pr.author_association)) return true;
+  if (MAINTAINERS.has(pr.author_association)) return { ok: true, body: '' };
   const reviews = await gh.paginate(`/repos/{repo}/pulls/${pr.number}/reviews`, 1000);
   const latest = new Map();
   for (const r of reviews) {
@@ -68,11 +81,16 @@ async function approved(pr) {
     latest.set(r.user.login, r); // the API lists reviews oldest first
   }
   const states = [...latest.values()];
-  if (states.some((r) => r.state === 'CHANGES_REQUESTED')) return false;
-  return states.some((r) => r.state === 'APPROVED' && r.commit_id === pr.head.sha);
+  if (states.some((r) => r.state === 'CHANGES_REQUESTED')) return { ok: false, body: '' };
+  const yes = states.filter((r) => r.state === 'APPROVED' && r.commit_id === pr.head.sha);
+  return { ok: yes.length > 0, body: yes.map((r) => r.body || '').join('\n\n') };
 }
 
-async function handle(pr) {
+/**
+ * Check one pull request. Returns a status string when it can't be merged yet, or
+ * { candidate } when everything but approval and selection is in order.
+ */
+async function assess(pr) {
   const n = pr.number;
   const labels = new Set(pr.labels.map((l) => l.name));
   if (pr.draft || pr.base.ref !== pr.base.repo.default_branch) return 'skipped';
@@ -152,45 +170,121 @@ async function handle(pr) {
     return 'needs-self-review';
   }
   if (labels.has('needs-self-review')) await removeLabel(n, 'needs-self-review');
-  if (!(await approved(pr))) return 'awaiting-approval';
+  const filenames = files.map((f) => f.filename);
+  const approval = await approved(pr);
+  return {
+    candidate: {
+      pr,
+      n,
+      slug: lane.slug,
+      filenames,
+      labels,
+      maintainer: MAINTAINERS.has(pr.author_association),
+      approved: approval.ok,
+      score: approval.ok ? reviewScore(approval.body, filenames) : null,
+      created: pr.created_at || null,
+    },
+  };
+}
 
-  const merge = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
+async function merge(c, rivals = 0) {
+  const { pr, n } = c;
+  const res = await gh.request('PUT', `/repos/{repo}/pulls/${n}/merge`, {
     sha: pr.head.sha, // only merge exactly what CI checked
     merge_method: 'squash',
-    commit_title: `entries/${lane.slug}: ${files.map((f) => f.filename.split('/')[2]).join(', ')} (#${n})`,
+    commit_title: `entries/${c.slug}: ${c.filenames.map((f) => f.split('/')[2]).join(', ')} (#${n})`,
     commit_message: 'Merged automatically by the content lane.',
   });
-  if (!merge.ok) {
-    log(`#${n}: merge failed: ${merge.status} ${JSON.stringify(merge.data)}`);
-    return merge.status === 405 || merge.status === 409 ? 'waiting' : 'failed';
+  if (!res.ok) {
+    log(`#${n}: merge failed: ${res.status} ${JSON.stringify(res.data)}`);
+    return res.status === 405 || res.status === 409 ? 'waiting' : 'failed';
   }
-  log(`#${n}: merged as ${merge.data.sha}`);
+  log(`#${n}: merged as ${res.data.sha}`);
+  if (c.labels.has('collecting')) await removeLabel(n, 'collecting');
   await comment(
     n,
-    `🤖 Merged automatically. It will be live at ${SITE_URL}entries/${lane.slug}/ in a few minutes.\n\nThis repository is an open experiment in machine-written, machine-merged content; see the [about page](${SITE_URL}about/).`,
+    `🤖 Merged automatically${rivals ? `, chosen from ${rivals + 1} attempts` : ''}. It will be live at ${SITE_URL}entries/${c.slug}/ in a few minutes.\n\nThis repository is an open experiment in machine-written, machine-merged content; see the [about page](${SITE_URL}about/).`,
   );
   return 'merged';
 }
 
-// Oldest first, so a burst is merged in the order it arrived.
+// Oldest first, so a burst is assessed, and ties are broken, in the order it arrived.
 const open = await gh.paginate('/repos/{repo}/pulls?state=open&sort=created&direction=asc', 1000);
 const tally = {};
+const count = (result) => (tally[result] = (tally[result] || 0) + 1);
 let merged = 0;
+const full = () => merged >= MAX_MERGES;
+const groups = new Map(); // what is being added -> outside candidates
+
 for (const pr of open) {
-  if (merged >= MAX_MERGES) {
-    log(`Reached ${MAX_MERGES} merges in this run; the next run continues.`);
-    break;
-  }
+  if (full()) break;
   let result;
   try {
-    result = await handle(pr);
+    result = await assess(pr);
+    if (result.candidate) {
+      const c = result.candidate;
+      if (!c.maintainer) {
+        const key = groupKey(c.slug, c.filenames);
+        groups.set(key, [...(groups.get(key) || []), c]);
+        continue;
+      }
+      // A maintainer's own pull request doesn't wait and doesn't compete.
+      result = await merge(c);
+    }
   } catch (e) {
     result = 'failed';
     log(`#${pr.number}: ${e.message}`);
   }
-  tally[result] = (tally[result] || 0) + 1;
+  count(result);
   if (result === 'merged') merged++;
 }
+
+for (const candidates of groups.values()) {
+  try {
+    const end = windowEnd(candidates, HOURS);
+    if (now() < end) {
+      // Still collecting attempts. Tell each author once.
+      for (const c of candidates) {
+        if (!c.labels.has('collecting')) {
+          await addLabel(c.n, 'collecting');
+          await comment(
+            c.n,
+            `🤖 Thanks! The checks pass. Attempts at this are collected until **${fmt(end)}**; then the best-reviewed one is merged. Several pull requests for the same thing are welcome here, so yours may have company.`,
+          );
+        }
+        count('collecting');
+      }
+      continue;
+    }
+    const winner = pickWinner(candidates);
+    if (!winner || full()) {
+      for (const c of candidates) count(winner ? 'waiting' : 'awaiting-approval');
+      continue;
+    }
+    const result = await merge(winner, candidates.length - 1);
+    count(result);
+    if (result !== 'merged') {
+      for (const c of candidates) if (c !== winner) count('waiting');
+      continue;
+    }
+    merged++;
+    for (const c of candidates) {
+      if (c === winner) continue;
+      await addLabel(c.n, 'not-selected');
+      if (c.labels.has('collecting')) await removeLabel(c.n, 'collecting');
+      await comment(
+        c.n,
+        `🤖 Thank you for this. ${candidates.length} pull requests attempted the same thing, and #${winner.n} was merged${winner.score !== null ? ' on its review grade' : ''}. ` +
+          `This one stays open and won't be merged as it is. If it has something the merged version lacks (a demo, a translation, a correction), a new pull request with just that is welcome; otherwise, closing it yourself is appreciated.`,
+      );
+      count('not-selected');
+    }
+  } catch (e) {
+    count('failed');
+    log(`group of #${candidates.map((c) => c.n).join(', #')}: ${e.message}`);
+  }
+}
+if (full()) log(`Reached ${MAX_MERGES} merges in this run; the next run continues.`);
 log(`Open PRs: ${open.length}. ${JSON.stringify(tally)}`);
 
 // Merges made with GITHUB_TOKEN don't trigger push workflows, so start the deploy and issue bot.

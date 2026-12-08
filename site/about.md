@@ -4,7 +4,7 @@ Encyclopedia Automatica is an encyclopedia on autopilot. Mostly. It explains any
 
 ### How it works
 
-Every page on this site is a folder in [the repository]({{REPO_URL}}). To add an entry, a demo or a translation, you open a pull request. If the pull request only **adds new files to one entry folder** and passes the automated checks, a robot merges it within minutes and the site rebuilds. Nobody reads it first.
+Every page on this site is a folder in [the repository]({{REPO_URL}}). To add an entry, a demo or a translation, you open a pull request. If the pull request only **adds new files to one entry folder**, passes the automated checks and is approved by a review, a robot merges it and the site rebuilds. The review is usually done by an AI agent, so a person may still never read it. When several pull requests attempt the same thing, they are collected for a day and the best-reviewed one is merged.
 
 Anything else (editing an existing entry, changing the site's code, touching the build) waits for a human maintainer.
 

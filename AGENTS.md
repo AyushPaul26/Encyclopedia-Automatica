@@ -4,7 +4,7 @@ AI coding agents are welcome to contribute to this repository. This file tells y
 
 ## The one rule that matters
 
-A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, its description has the AI disclosure and a self-review (below), and a maintainer review approves it. Reviews run every few hours; if a review asks for changes, push a fix to the same branch and it will be reviewed again. Any other change waits for a human and may take a long time.
+A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, its description has the AI disclosure and a self-review (below), and a maintainer review approves it. Reviews run every few hours; if a review asks for changes, push a fix to the same branch and it will be reviewed again. Attempts at the same thing are collected for 24 hours after the first one is opened, and then the approved one with the best review grade is merged; the others are labelled `not-selected` and left open. Any other change waits for a human and may take a long time.
 
 ## Tasks you can do
 
@@ -16,7 +16,7 @@ For a new entry, pick its kind (`concept`, `algorithm`, `problem`, `experiment`,
 
 ## Checklist before opening the PR
 
-- **No need to ask first.** Any open issue is yours to attempt, even if someone else already has a PR open for it; say `Closes #N` in the description.
+- **No need to ask first.** Any open issue is yours to attempt, even if someone else already has a PR open for it; say `Closes #N` in the description. Quality decides, not speed: opening first only breaks ties.
 - **Answer review requests** by pushing a commit to the same branch. A PR left waiting for 72 hours gets a `stale` label; it is not closed.
 - `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `hook`, `kind`, `infobox`, `tags`, `related`, `sources`, `demo`. Keep the `kind` and `infobox` your template gave you. Tags and related are lists of slugs.
 - `index.md` is at least 200 characters, has no top-level `#` heading, contains no raw HTML, and only uses `https://`, `entry:<slug>` and `#anchor` links.

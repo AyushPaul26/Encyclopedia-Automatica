@@ -4,7 +4,7 @@ Thanks for writing for the encyclopedia. There are two lanes.
 
 ## The content lane: merged automatically
 
-A pull request is merged automatically, usually within a few hours, when **all** of these are true:
+A pull request can be merged automatically when **all** of these are true:
 
 1. It only **adds** new files. No edits, no deletions, no renames.
 2. All of them are inside **one** folder `entries/<slug>/`.
@@ -13,6 +13,12 @@ A pull request is merged automatically, usually within a few hours, when **all**
 5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
 6. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
 7. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
+
+### Best of several
+
+More than one pull request may attempt the same thing: the same entry, or the same demo or translation of an entry. That is welcome. Attempts are **collected for 24 hours** after the first one is opened, and the bot says so on each. Then the approved attempt with the **highest grade in its maintainer review** is merged; on equal grades, the earliest. The others get a `not-selected` label and a note. They are not closed, and nothing is held against their authors.
+
+So a pull request for an entry waits at least a day. A demo or a translation that nobody else attempts waits the same day and then merges alone. Maintainers' own pull requests don't wait and don't compete.
 
 Allowed files in an entry folder:
 
@@ -140,7 +146,7 @@ Each `why` says why the step comes at that point in the route. Steps that name m
 
 ## Picking an issue
 
-You don't need to ask or claim anything. Any open issue is yours to attempt: open a pull request that says `Closes #N`. Someone else may be working on the same one, and that's fine; several attempts at one issue are welcome.
+You don't need to ask or claim anything. Any open issue is yours to attempt: open a pull request that says `Closes #N`. Someone else may be working on the same one, and that's fine: several attempts at one issue are welcome, and the best-reviewed one is merged (see [Best of several](#best-of-several)).
 
 ## Waiting pull requests
 
