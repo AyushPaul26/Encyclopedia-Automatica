@@ -17,7 +17,7 @@ const canvas = document.getElementById('demo');
 const ctx = canvas.getContext('2d');
 const controls = document.getElementById('controls');
 
-const INK = '#1d1b17', MUTED = '#6b655a', RULE = '#d9d1bf', RUST = '#b4441f', TEAL = '#1c7a82', VIOLET = '#7b6fa8', PAPER = '#fffdf8';
+const INK = '#1d1b17', MUTED = '#6b655a', RULE = '#d9d1bf', RUST = '#b4441f', TEAL = '#1c7a82', VIOLET = '#6f619a', PAPER = '#fffdf8';
 const FONT = 'system-ui, sans-serif';
 const calmMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
