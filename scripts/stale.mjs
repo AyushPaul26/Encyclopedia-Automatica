@@ -3,12 +3,13 @@
 //
 // A pull request (not a maintainer's) is stale when either:
 // - a maintainer requested changes and the branch hasn't changed in the 72 hours since, or
-// - it has carried `needs-disclosure`, `needs-self-review` or `needs-source` (the robot's requirements)
+// - it has carried `needs-self-review` or `needs-source` (the robot's requirements)
 //   for 72 hours.
 // It gets the `stale` label and one comment. The label comes off as soon as the reason is gone.
 //
 // It also removes the labels of the retired claim system (`claimed` on issues,
-// `competing-pr` on pull requests), so nothing reads as taken.
+// `competing-pr` on pull requests), so nothing reads as taken, and the retired
+// `needs-disclosure` label: the AI disclosure is asked for, no longer required.
 //
 // Security: runs from main (schedule and workflow_dispatch always use the default branch),
 // runs no PR code, and only reads reviews and labels as data. No dependencies.
@@ -17,7 +18,6 @@
 
 import { client } from './lib/github.mjs';
 import { MAINTAINERS, STALE_HOURS, STALE_LABEL, WAITING_LABELS, hasSourceLine, hoursBetween } from './lib/stale.mjs';
-import { parseDisclosure } from './lib/disclosure.mjs';
 import { checkSelfReview } from './lib/selfreview.mjs';
 
 const gh = client();
@@ -41,10 +41,6 @@ const addLabel = (n, name) => call('POST', `/repos/{repo}/issues/${n}/labels`, {
 const removeLabel = (n, name) => call('DELETE', `/repos/{repo}/issues/${n}/labels/${encodeURIComponent(name)}`);
 
 const WAITING = {
-  'needs-disclosure': {
-    why: 'the AI disclosure is still missing from its description',
-    met: async (pr) => parseDisclosure(pr.body, { requirePrompt: true }).ok,
-  },
   'needs-self-review': {
     why: "the self-review (the grading skill's report) is still missing from its description",
     met: async (pr) => {
@@ -100,6 +96,7 @@ async function sweep() {
     const n = pr.number;
     const labels = new Set((pr.labels || []).map((l) => l.name));
     if (labels.has('competing-pr')) await removeLabel(n, 'competing-pr'); // retired with the claim system
+    if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure'); // retired: the disclosure no longer blocks
     if (MAINTAINERS.has(pr.author_association) || isBot(pr.user)) continue;
     const reason = await staleReason(pr, labels);
     if (reason) {

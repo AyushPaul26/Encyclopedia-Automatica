@@ -16,10 +16,10 @@
 // missing or unreadable review, means no merge. A maintainer's "changes requested" still
 // blocks. The fix lane, which edits published text, still needs a maintainer's approval.
 //
-// Every content-lane PR must also carry the AI disclosure from the PR template (which AI
-// tools, and how much a person supervised them); see scripts/lib/disclosure.mjs. A PR
-// without it gets the `needs-disclosure` label and one comment, and is merged once its
-// description is fixed.
+// Every PR is asked for the AI disclosure from the PR template (which AI tools, and how much
+// a person supervised them); see scripts/lib/disclosure.mjs. It is asked for, not enforced:
+// a PR without it gets the `undisclosed` label and one comment, and goes on like any other.
+// The label comes off when the description has the disclosure.
 //
 // It must also carry a self-review: the grade-article and/or grade-demo report for what it
 // adds (scripts/lib/selfreview.mjs). Missing or inconsistent ones get `needs-self-review`.
@@ -34,7 +34,7 @@
 // The fix lane: a small edit to an entry's text (index.md or a translation) is also merged
 // automatically, when its description says "Closes #N" for an open issue labelled
 // `entry-bug` and `confirmed` about that entry, and gives a source for the correction. It
-// needs the AI disclosure and an approval like any other, but no self-review. Several fixes
+// needs an approval, but no self-review. Several fixes
 // for one bug are collected like attempts at an entry; the earliest approved one is merged.
 //
 // Inputs (environment): GITHUB_TOKEN, GITHUB_REPOSITORY, SITE_URL (optional), MAX_MERGES (optional),
@@ -184,23 +184,22 @@ async function assess(pr) {
   }
   if (labels.has('merge-conflict')) await removeLabel(n, 'merge-conflict');
 
-  // Maintainers disclose supervision and tools but not their prompts.
-  const disclosure = parseDisclosure(pr.body, { requirePrompt: !MAINTAINERS.has(pr.author_association) });
-  if (!disclosure.ok) {
-    if (!labels.has('needs-disclosure')) {
-      await addLabel(n, 'needs-disclosure');
-      await comment(
-        n,
-        `🤖 Thanks! Before this can be merged, the description needs the **AI disclosure**: how much a person supervised the work, which AI tools were used, if any, and the original prompt that started it. ` +
-          `Edit the pull request description and add this block, with exactly one box ticked:\n\n` +
-          '```markdown\n' + DISCLOSURE_TEMPLATE + '\n```' +
-          `\n\nAI-written contributions are welcome here; the disclosure just has to be honest. ` +
-          `Nothing else needs to change: the next check picks up the edit. The pull request stays open in the meantime. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#ai-disclosure-required).`,
-      );
-    }
-    return 'needs-disclosure';
+  // The AI disclosure is asked for, never enforced: without it the pull request is labelled
+  // `undisclosed`, asked once, and carries on.
+  if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure'); // retired: it used to block
+  const disclosure = parseDisclosure(pr.body);
+  if (!disclosure.ok && !labels.has('undisclosed')) {
+    await addLabel(n, 'undisclosed');
+    await comment(
+      n,
+      `🤖 Thanks! One optional request: this project studies how contributions get made, so it would help to know **how much a person supervised this work** and **which AI tools were used**, if any. ` +
+        `If you're willing, add this block to the pull request description, with one box ticked:\n\n` +
+        '```markdown\n' + DISCLOSURE_TEMPLATE + '\n```' +
+        `\n\nThis doesn't hold anything up: the pull request is reviewed and merged the same way with or without it, and AI-written contributions are welcome. ` +
+        `Until then it carries the \`undisclosed\` label, which comes off when the description has the block. See [CONTRIBUTING.md](https://github.com/${gh.repo}/blob/main/CONTRIBUTING.md#ai-disclosure).`,
+    );
   }
-  if (labels.has('needs-disclosure')) await removeLabel(n, 'needs-disclosure');
+  if (disclosure.ok && labels.has('undisclosed')) await removeLabel(n, 'undisclosed');
 
   // A fix states where the correct version comes from.
   if (lane.lane === 'fix') {

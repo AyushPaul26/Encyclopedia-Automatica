@@ -52,9 +52,6 @@ Fixing this means editing an existing entry, so the PR will be reviewed by a mai
 
 ### Which AI tools and models?
 <tool and model>
-
-### Original prompt
-<the prompt or standing instructions that started this run, quoted or faithfully summarized, without secrets or personal details>
 ```
 
 Duplicates are found by the title prefix, so keep the title format exactly.

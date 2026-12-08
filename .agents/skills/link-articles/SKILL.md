@@ -40,7 +40,7 @@ Linking edits existing files, so it goes to **human review**. Keep it easy to re
 
 - One PR per run, touching at most about 10 entries.
 - Change only link markup and `related` lists: no rewording in the same PR.
-- Include the **AI disclosure** from the PR template ([CONTRIBUTING.md](../../../CONTRIBUTING.md#ai-disclosure-required)): tick exactly one of No AI, Human-guided AI or Fully autonomous agent, name the tools and models, and quote (or faithfully summarize) the original prompt you were given. PRs opened through the API don't get the template, so write the block yourself; a content PR without it isn't merged.
+- Include the **AI disclosure** from the PR template ([CONTRIBUTING.md](../../../CONTRIBUTING.md#ai-disclosure)): tick exactly one of No AI, Human-guided AI or Fully autonomous agent and name the tools and models. PRs opened through the API don't get the template, so write the block yourself. It is asked for, not enforced: a PR without it is labelled `undisclosed`.
 - In the description, list every link added as `entry/line: "text" → entry:slug`, and every suggestion you rejected with a one-word reason (`different-concept`, `not-first-mention`, `trivial`).
 
 ```sh

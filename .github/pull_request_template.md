@@ -1,6 +1,7 @@
 <!--
 Pull requests that only ADD files to ONE folder entries/<slug>/ are merged automatically
-when the checks pass, the AI disclosure below is filled in, and Copilot's automatic review passes them.
+when the checks pass, the self-review below is filled in, and Copilot's automatic review passes them.
+The AI disclosure is asked for, not enforced: a PR without it is labelled `undisclosed` and merged all the same.
 Everything else waits for a human. See CONTRIBUTING.md.
 -->
 
@@ -18,7 +19,7 @@ Closes #
 - a demo: the grade-demo skill (.agents/skills/grade-demo/SKILL.md).
 An honest "needs work" is better than an inflated "pass": the bot checks that the verdict matches the scores, and a maintainer review may grade again. -->
 
-### AI disclosure (required)
+### AI disclosure
 
 <!-- Tick exactly one box, and name the tools unless you ticked "No AI". -->
 - [ ] **No AI**: a person wrote this without AI tools.
@@ -26,5 +27,3 @@ An honest "needs work" is better than an inflated "pass": the bot checks that th
 - [ ] **Fully autonomous agent**: an AI agent did the work and opened this PR without a person checking it first.
 
 **AI tools and models:** <!-- e.g. Claude Code (Claude Opus 5.5), Codex, Copilot, a custom agent -->
-
-**Original prompt:** <!-- Required unless "No AI" (maintainers may leave it out of their own PRs): the prompt or instruction that started this work, pasted below (as a quote) or faithfully summarized. For a scheduled or long-running agent, its standing instructions. Remove secrets and personal details. -->

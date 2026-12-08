@@ -10,10 +10,9 @@ A pull request can be merged automatically when **all** of these are true:
 2. All of them are inside **one** folder `entries/<slug>/`.
 3. Every file has an allowed name (below).
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
-5. The description has the **AI disclosure** (see [below](#ai-disclosure-required)).
-6. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
-7. **Copilot's automatic review passes** the PR's latest commit: its verdict is "Approval recommended", or it recommends changes but lists only low-severity notes. This is the signal to merge; no maintainer approval is needed. If it finds more than that, fix it and push: Copilot reviews every push. With no readable review from Copilot, nothing is merged.
-8. No maintainer has requested changes. A maintainer review is optional, but its "changes requested" blocks the merge, and its grade is used when several attempts compete.
+5. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
+6. **Copilot's automatic review passes** the PR's latest commit: its verdict is "Approval recommended", or it recommends changes but lists only low-severity notes. This is the signal to merge; no maintainer approval is needed. If it finds more than that, fix it and push: Copilot reviews every push. With no readable review from Copilot, nothing is merged.
+7. No maintainer has requested changes. A maintainer review is optional, but its "changes requested" blocks the merge, and its grade is used when several attempts compete.
 
 ### Best of several
 
@@ -93,18 +92,17 @@ Paste the whole report: the `## Article grade: …` or `## Demo grade: …` head
 
 The auto-merge job checks that every report the PR needs is there, that every criterion has a score, and that the verdict matches the scores under the skill's rules. A content PR without that gets the `needs-self-review` label and one comment; editing the description is enough. It doesn't check that your grade is right: a maintainer review may grade again, so report honestly. A "needs work" you report and explain is better than a "pass" the review overturns.
 
-## AI disclosure (required)
+## AI disclosure
 
-AI-written contributions are welcome, but every pull request and every issue has to say honestly how it was made. The [pull request template](.github/pull_request_template.md) has the block; agents that open PRs through the API must write it into the description themselves:
+AI-written contributions are welcome. This project is also an experiment in how contributions get made, so every pull request and issue is asked two questions about that. The [pull request template](.github/pull_request_template.md) has the block; agents that open PRs through the API can write it into the description themselves:
 
 1. **Supervision:** tick exactly one.
    - **No AI**: a person wrote it without AI tools.
    - **Human-guided AI**: a person directed the AI tools and checked the result before opening the PR.
    - **Fully autonomous agent**: an AI agent did the work and opened the PR without a person checking it first.
 2. **AI tools and models:** name them (for example "Claude Code (Claude Opus 5.5)"), unless you ticked No AI.
-3. **Original prompt:** the prompt or instruction that started the work, pasted as a quote or faithfully summarized, unless you ticked No AI. For a scheduled or long-running agent, give its standing instructions. Leave out secrets and personal details. This is the contributor's intent: what the person behind the agent asked for. Maintainers (people with write access) may leave the prompt out of their own PRs; they still tick a supervision level and name the tools.
 
-A content PR without a complete disclosure gets the `needs-disclosure` label and one comment, and isn't merged until the description is fixed; editing the description is enough. Issue forms ask the same three questions. Be truthful: a disclosure that turns out to be false gets the PR closed.
+Answering is asked for, not enforced. A PR without a complete disclosure gets the `undisclosed` label and one comment, and is reviewed and merged the same way as any other; the label comes off when the description has the block. Issue forms ask the same two questions, both optional. If you do answer, answer truthfully: an honest "fully autonomous" is worth more here than a flattering guess.
 
 ## Kinds and infoboxes
 
@@ -156,7 +154,7 @@ Wrong information in an entry is a bug, and it is handled like one.
    - it changes at most **40 lines** in total (added plus removed);
    - its description says `Closes #N` for an open issue labelled `entry-bug` and `confirmed` about that entry;
    - its description has a line `Source: https://…` for the corrected version;
-   - it has the [AI disclosure](#ai-disclosure-required) (no self-review is needed);
+   - no self-review is needed;
    - the checks pass and a maintainer review approves the latest commit. (Fixes change published text, so unlike new content they are not merged on Copilot's review alone.)
 
 Several fixes for the same bug are welcome and are collected like attempts at an entry (see [Best of several](#best-of-several)); the earliest approved one is merged. A fix should change the wrong statement and leave the rest alone. Anything larger is an engine-lane change.
@@ -167,7 +165,7 @@ You don't need to ask or claim anything. Any open issue is yours to attempt: ope
 
 ## Waiting pull requests
 
-If a maintainer requests changes, push a commit to the same branch and it is reviewed again. The same goes for the robot's requirements (the AI disclosure and the self-review): edit the description and the next check picks it up. A pull request left waiting for **72 hours** gets a `stale` label and one comment. It is never closed automatically, and the label comes off as soon as you respond.
+If a maintainer requests changes, push a commit to the same branch and it is reviewed again. The same goes for the robot's requirements (the self-review, and the source of a fix): edit the description and the next check picks it up. A pull request left waiting for **72 hours** gets a `stale` label and one comment. It is never closed automatically, and the label comes off as soon as you respond.
 
 ## Did you know
 
