@@ -38,7 +38,7 @@
 // COLLECT_HOURS (optional, default 24), AUTOMERGE_NOW (tests)
 
 import { classifyFix, classifyPR, FIX_MAX_CHANGES } from './lib/rules.mjs';
-import { linkedIssues } from './lib/stale.mjs';
+import { hasSourceLine, linkedIssues } from './lib/stale.mjs';
 import { client } from './lib/github.mjs';
 import { parseDisclosure, DISCLOSURE_TEMPLATE } from './lib/disclosure.mjs';
 import { checkSelfReview, RUBRICS } from './lib/selfreview.mjs';
@@ -170,8 +170,7 @@ async function assess(pr) {
 
   // A fix states where the correct version comes from.
   if (lane.lane === 'fix') {
-    const text = String(pr.body || '').replace(/<!--[\s\S]*?(-->|$)/g, '');
-    if (!/^\s*(?:[-*]\s*)?\**sources?\**\s*:\**\s*\S*.*https:\/\/\S+/im.test(text)) {
+    if (!hasSourceLine(pr.body)) {
       if (!labels.has('needs-source')) {
         await addLabel(n, 'needs-source');
         await comment(

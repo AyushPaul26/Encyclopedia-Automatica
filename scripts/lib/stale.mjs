@@ -13,3 +13,9 @@ export function linkedIssues(body) {
 }
 
 export const hoursBetween = (a, b) => (new Date(b) - new Date(a)) / 3.6e6;
+
+/** Does a fix's description give its source: a line "Source: … https://…"? */
+export function hasSourceLine(body) {
+  const text = String(body || '').replace(/<!--[\s\S]*?(-->|$)/g, '');
+  return /^\s*(?:[-*]\s*)?\**sources?\**\s*:\**\s*\S*.*https:\/\/\S+/im.test(text);
+}
