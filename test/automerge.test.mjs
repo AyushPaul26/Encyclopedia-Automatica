@@ -17,7 +17,8 @@ const reviewed = `${disclosed}\n\n${gradeReport('article')}\n\n${gradeReport('de
 
 /**
  * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
- * reviews: { [number]: reviews }. A PR with no entry in `reviews` has one maintainer approval of its head commit.
+ * reviews: { [number]: reviews }. A PR with no entry in `reviews` has a maintainer approval and a clean
+ * Copilot review of its head commit.
  */
 async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, env = {} }) {
   const calls = [];
@@ -32,9 +33,13 @@ async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, en
       let m;
       if (req.method === 'GET' && p === '/repos/o/r/pulls') return json(200, prs);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/files$/.exec(p))) return json(200, files[m[1]] || []);
-      if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1])))]);
+      if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1]))), copilotOk(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
-      if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) return json(200, { check_runs: checks[m[1]] || [] });
+      if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) {
+        // Like GitHub, honour ?check_name=. A run without a name is the CI `check` job.
+        const wanted = url.searchParams.get('check_name');
+        return json(200, { check_runs: (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted) });
+      }
       if (req.method === 'GET' && (m = /\/issues\/(\d+)$/.exec(p))) return issues[m[1]] ? json(200, issues[m[1]]) : json(404, {});
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
       return json(201, {});
@@ -67,6 +72,17 @@ const pr = (n, extra = {}) => ({
 });
 const review = (state, commit_id, login = 'maintainer', author_association = 'OWNER') => ({ state, commit_id, user: { login }, author_association });
 const approval = (commit_id, login, assoc) => review('APPROVED', commit_id, login, assoc);
+// Copilot's review, as GitHub posts it: a comment review from its bot account with a verdict heading.
+const COPILOT = { login: 'copilot-pull-request-reviewer[bot]', type: 'Bot' };
+const icon = (severity) => `<picture><source srcset="x.svg"><img src="x.png" alt="${severity} severity" width="62"></picture>`;
+const copilotOk = (commit_id) => ({ state: 'COMMENTED', commit_id, user: COPILOT, author_association: 'NONE', body: '<!-- ccr-overview-v2 -->\n\n### 🟢 Approval recommended\n\nNothing to report.\n\n**No open issues** 🎉' });
+const copilotChanges = (commit_id, ...severities) => ({
+  state: 'COMMENTED',
+  commit_id,
+  user: COPILOT,
+  author_association: 'NONE',
+  body: `<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nSummary.\n\n<details open>\n<summary><strong>${severities.length} open issue${severities.length === 1 ? '' : 's'}</strong></summary>\n\n${severities.map((v, i) => `- ${icon(v)} [Issue ${i}](https://example.org/${i}) · New`).join('\n')}\n</details>`,
+});
 const green = [{ app: { slug: 'github-actions' }, status: 'completed', conclusion: 'success' }];
 const added = (filename) => ({ filename, status: 'added' });
 const merges = (calls) => calls.filter((c) => c.method === 'PUT').map((c) => c.path);
@@ -154,40 +170,69 @@ test('a huge engine-lane PR gets a short comment', async () => {
   assert.match(c.body.body, /and \d+ more/);
 });
 
-test('a content PR without a maintainer approval of its head commit is not merged', async () => {
-  const prs = [1, 2, 3, 4, 5, 6].map((n) => pr(n));
+test("a content PR is merged on Copilot's verdict alone, and not without it", async () => {
+  const prs = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => pr(n));
   const files = Object.fromEntries(prs.map((p) => [p.number, [added(`entries/e${p.number}/index.md`)]]));
   const checks = Object.fromEntries(prs.map((p) => [p.head.sha, green]));
+  const typed = { ...copilotOk(sha(5)), user: { login: 'someone-else', type: 'User' } };
   const reviews = {
-    1: [], // no review at all
-    2: [approval(sha(99))], // approved an older commit
-    3: [approval(sha(3), 'stranger', 'NONE'), approval(sha(3), 'fan', 'CONTRIBUTOR')], // no write access
-    4: [approval(sha(4), 'someone', 'COLLABORATOR')], // the PR's own author
-    5: [review('COMMENTED', sha(5))], // a comment is not an approval
-    6: [approval(sha(6)), review('CHANGES_REQUESTED', sha(6), 'other-maintainer', 'MEMBER')], // a maintainer still wants changes
+    1: [copilotOk(sha(1))], // Copilot passed it; no maintainer has looked
+    2: [copilotChanges(sha(2), 'Low', 'Low')], // only nits
+    3: [approval(sha(3))], // a maintainer approved, but there is no Copilot review
+    4: [copilotOk(sha(99))], // Copilot passed an older commit
+    5: [typed], // a person pasted Copilot's words
+    6: [copilotChanges(sha(6), 'Low', 'Medium')], // something above a nit
+    7: [copilotChanges(sha(7), 'High')],
+    8: [{ ...copilotOk(sha(8)), body: 'I looked at this and it seems fine.' }], // a review the bot can't read
+    9: [copilotOk(sha(9)), review('CHANGES_REQUESTED', sha(9))], // Copilot passed it, a maintainer said no
   };
   const { calls, code } = await run({ prs, files, checks, reviews });
   assert.equal(code, 0);
-  assert.equal(merges(calls).length, 0);
-  assert.ok(!calls.some((c) => c.method !== 'GET'), 'waiting PRs get no comments or labels');
+  assert.deepEqual(merges(calls).sort(), ['/repos/o/r/pulls/1/merge', '/repos/o/r/pulls/2/merge']);
+  assert.deepEqual(labelled(calls, 1), ['copilot-approved']);
+  assert.deepEqual(labelled(calls, 2), ['copilot-approved']);
+  for (const n of [3, 4, 5, 8]) {
+    assert.deepEqual(labelled(calls, n), ['copilot-missing'], `#${n}`);
+    assert.equal(told(calls, n), '', `#${n} gets a label, not a comment`);
+  }
+  for (const n of [6, 7]) {
+    assert.deepEqual(labelled(calls, n), ['copilot-changes'], `#${n}`);
+    assert.match(told(calls, n), /recommends changes that go beyond small notes/);
+  }
+  assert.deepEqual(labelled(calls, 9), ['copilot-approved'], 'the verdict is recorded even when a maintainer blocks');
 });
 
-test('the latest review per maintainer counts', async () => {
+test('Copilot said changes once: told once, and merged after a push that it passes', async () => {
+  const p = pr(1, { labels: [{ name: 'copilot-changes' }] });
+  const base = { prs: [p], files: { 1: [added('entries/x/index.md')] }, checks: { [sha(1)]: green } };
+  let r = await run({ ...base, reviews: { 1: [copilotChanges(sha(1), 'Medium')] } });
+  assert.deepEqual(merges(r.calls), []);
+  assert.equal(told(r.calls, 1), '', 'already labelled, so no second comment');
+  r = await run({ ...base, reviews: { 1: [copilotChanges(sha(98), 'Medium'), copilotOk(sha(1))] } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge']);
+  assert.ok(r.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/copilot-changes')));
+});
+
+test("a maintainer's latest review can still block a content PR", async () => {
   const prs = [pr(1), pr(2)];
   const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')] };
   const checks = { [sha(1)]: green, [sha(2)]: green };
   const reviews = {
-    1: [review('CHANGES_REQUESTED', sha(98)), review('COMMENTED', sha(1)), approval(sha(1))], // changes requested, then fixed and approved
-    2: [approval(sha(2)), review('CHANGES_REQUESTED', sha(2))], // approved, then changed their mind
+    1: [copilotOk(sha(1)), review('CHANGES_REQUESTED', sha(98)), review('COMMENTED', sha(1)), approval(sha(1))], // changes requested, then fixed and approved
+    2: [copilotOk(sha(2)), approval(sha(2)), review('CHANGES_REQUESTED', sha(2))], // approved, then changed their mind
   };
   const { calls } = await run({ prs, files, checks, reviews });
   assert.deepEqual(merges(calls), ['/repos/o/r/pulls/1/merge']);
 });
 
-test('a PR opened by someone with write access needs no approval', async () => {
+test("a maintainer's own content PR needs Copilot's verdict too, but no approval", async () => {
   const p = pr(4, { author_association: 'OWNER' });
-  const { calls } = await run({ prs: [p], files: { 4: [added('entries/x/index.md')] }, checks: { [p.head.sha]: green }, reviews: { 4: [] } });
-  assert.equal(merges(calls).length, 1);
+  const base = { prs: [p], files: { 4: [added('entries/x/index.md')] }, checks: { [p.head.sha]: green } };
+  let r = await run({ ...base, reviews: { 4: [] } });
+  assert.deepEqual(merges(r.calls), []);
+  assert.deepEqual(labelled(r.calls, 4), ['copilot-missing']);
+  r = await run({ ...base, reviews: { 4: [copilotOk(sha(4))] } });
+  assert.equal(merges(r.calls).length, 1);
 });
 
 test('an approved engine-lane PR is still not merged', async () => {
@@ -273,7 +318,7 @@ const rivals = () => ({
   prs: [pr(1, { created_at: '2026-12-08T06:00:00Z' }), pr(2, { created_at: '2026-12-08T09:00:00Z' })],
   files: { 1: entryFiles('x'), 2: entryFiles('x') },
   checks: { [sha(1)]: green, [sha(2)]: green },
-  reviews: { 1: [{ ...approval(sha(1)), body: graded(4) }], 2: [{ ...approval(sha(2)), body: graded(5) }] },
+  reviews: { 1: [copilotOk(sha(1)), { ...approval(sha(1)), body: graded(4) }], 2: [copilotOk(sha(2)), { ...approval(sha(2)), body: graded(5) }] },
 });
 const labelled = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/labels`).flatMap((c) => c.body.labels);
 const told = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/comments`).map((c) => c.body.body).join('\n');
@@ -282,8 +327,8 @@ test('attempts at the same entry are collected for 24 hours before anything merg
   const r = await run({ ...rivals(), env: { AUTOMERGE_NOW: '2026-12-08T20:00:00Z' } });
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(merges(r.calls), []);
-  assert.deepEqual(labelled(r.calls, 1), ['collecting']);
-  assert.deepEqual(labelled(r.calls, 2), ['collecting']);
+  assert.deepEqual(labelled(r.calls, 1), ['copilot-approved', 'collecting']);
+  assert.deepEqual(labelled(r.calls, 2), ['copilot-approved', 'collecting']);
   assert.match(told(r.calls, 2), /collected until \*\*2026-12-09 06:00 UTC\*\*/);
 });
 
@@ -299,19 +344,30 @@ test('after the window, the best-reviewed attempt is merged and the other is lab
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/2/merge']);
   assert.match(told(r.calls, 2), /chosen from 2 attempts/);
-  assert.deepEqual(labelled(r.calls, 1), ['not-selected']);
+  assert.deepEqual(labelled(r.calls, 1), ['copilot-approved', 'not-selected']);
   assert.match(told(r.calls, 1), /#2 was merged on its review grade/);
   assert.ok(!r.calls.some((c) => c.method === 'PATCH'), 'nothing is closed');
 });
 
 test('on equal grades the earliest attempt wins, and an unapproved attempt cannot', async () => {
   const w = rivals();
-  w.reviews[2][0].body = graded(4);
+  w.reviews[2][1].body = graded(4);
   let r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
   assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge']);
-  w.reviews[1] = [review('COMMENTED', sha(1))];
-  r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  w.reviews[1] = [review('COMMENTED', sha(1))]; // no verdict from Copilot on this one, so it isn't in the running
+  r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T10:00:00Z' } });
   assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/2/merge']);
+});
+
+test("without a maintainer's grade, the attempt Copilot left the fewest notes on wins", async () => {
+  const w = rivals();
+  w.reviews = { 1: [copilotChanges(sha(1), 'Low', 'Low')], 2: [copilotOk(sha(2))] };
+  let r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/2/merge']);
+  assert.match(told(r.calls, 1), /fewest notes from Copilot's review or being the earliest/);
+  w.reviews[2] = [copilotChanges(sha(2), 'Low', 'Low')];
+  r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], 'equal notes: the earliest');
 });
 
 test('a not-selected pull request is left alone afterwards', async () => {
@@ -415,4 +471,52 @@ test('several fixes for one bug are collected, then the earliest approved one is
 test('adding files is still the content lane, with or without a bug', async () => {
   const r = await run({ ...fix(), files: { 9: [added('entries/qubit/demo.js')] }, prs: [pr(9)] });
   assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
+});
+
+// ---------------------------------------------------------------------------
+// Waiting for Copilot's review
+// ---------------------------------------------------------------------------
+const ci = (completed_at) => ({ name: 'check', app: { slug: 'github-actions' }, status: 'completed', conclusion: 'success', completed_at });
+const copilot = (status, conclusion = null) => ({ name: 'copilot-pull-request-reviewer', app: { slug: 'github-actions' }, status, conclusion });
+const one = (checks) => ({ prs: [pr(1)], files: { 1: [added('entries/x/index.md'), added('entries/x/meta.yml')] }, checks: { [sha(1)]: checks }, env: { AUTOMERGE_NOW: '2026-12-08T12:00:00Z' } });
+
+test("nothing merges while Copilot's review of the commit is still running", async () => {
+  for (const status of ['queued', 'in_progress']) {
+    const r = await run(one([ci('2026-12-08T10:00:00Z'), copilot(status)]));
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(merges(r.calls), [], status);
+    assert.match(r.stdout, /"awaiting-copilot":1/);
+  }
+});
+
+test("a finished Copilot review lets the merge go ahead, whatever its conclusion", async () => {
+  for (const conclusion of ['success', 'neutral', 'failure']) {
+    const r = await run(one([ci('2026-12-08T11:59:00Z'), copilot('completed', conclusion)]));
+    assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], conclusion);
+  }
+});
+
+test('with no Copilot check, the bot waits 15 minutes after CI and then stops waiting', async () => {
+  let r = await run(one([ci('2026-12-08T11:50:00Z')]));
+  assert.deepEqual(merges(r.calls), [], 'ten minutes after CI: Copilot may not have started yet');
+  r = await run(one([ci('2026-12-08T11:40:00Z')]));
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], 'twenty minutes after CI: it is not coming');
+  r = await run({ ...one([ci('2026-12-08T11:59:00Z')]), env: { AUTOMERGE_NOW: '2026-12-08T12:00:00Z', COPILOT_GRACE_MINUTES: '0' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/1/merge'], 'a grace of 0 turns the wait for a missing check off');
+});
+
+test("a maintainer's own pull request waits for Copilot too", async () => {
+  const w = one([ci('2026-12-08T10:00:00Z'), copilot('in_progress')]);
+  w.prs[0].author_association = 'OWNER';
+  const r = await run(w);
+  assert.deepEqual(merges(r.calls), []);
+});
+
+test("a running Copilot check is found however many other checks the commit has", async () => {
+  const others = Array.from({ length: 150 }, (_, i) => ({ name: `other-${i}`, app: { slug: 'some-app' }, status: 'completed', conclusion: 'success', completed_at: '2026-12-08T09:00:00Z' }));
+  const r = await run(one([...others, ci('2026-12-08T10:00:00Z'), copilot('in_progress')]));
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls), []);
+  const lookups = r.calls.filter((c) => c.method === 'GET' && c.path.endsWith('/check-runs'));
+  assert.ok(lookups.length >= 2);
 });

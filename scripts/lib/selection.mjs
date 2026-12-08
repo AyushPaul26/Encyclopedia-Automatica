@@ -45,12 +45,13 @@ export function windowEnd(candidates, hours = COLLECT_HOURS) {
 }
 
 /**
- * The candidate to merge: among the approved ones, the highest review grade; a graded review
- * beats an ungraded one; on a tie, the earliest opened. Null if none is approved.
+ * The candidate to merge, among those that passed: the highest grade from a maintainer's
+ * approving review (a graded one beats an ungraded one); then the fewest notes from Copilot;
+ * then the earliest opened. Null if none passed.
  */
 export function pickWinner(candidates) {
   const approved = candidates.filter((c) => c.approved);
   if (!approved.length) return null;
   const opened = (c) => Date.parse(c.created) || 0;
-  return [...approved].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || opened(a) - opened(b) || a.n - b.n)[0];
+  return [...approved].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (a.issues || 0) - (b.issues || 0) || opened(a) - opened(b) || a.n - b.n)[0];
 }

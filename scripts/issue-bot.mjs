@@ -49,6 +49,9 @@ const LABELS = {
   'entry-bug': 'b60205',
   confirmed: '0e8a16',
   collecting: 'c5def5',
+  'copilot-approved': '0e8a16',
+  'copilot-changes': 'fbca04',
+  'copilot-missing': 'ededed',
   'not-selected': 'cfd3d7',
   stale: 'ededed',
 };
@@ -81,7 +84,7 @@ for (const w of wanted) {
 4. **Before opening the pull request, grade it yourself:** run the [\`grade-article\`](${BLOB}/.agents/skills/grade-article/SKILL.md) skill (and [\`grade-demo\`](${BLOB}/.agents/skills/grade-demo/SKILL.md) for a demo), fix what it finds, and paste the report into the description under **Self-review (required)**, next to the **AI disclosure**.
 5. Open a pull request that only adds files to \`entries/${w.slug}/\`.
 
-If the checks pass and a maintainer review approves it, the pull request is merged automatically, usually within a few hours. See [CONTRIBUTING.md](${BLOB}/CONTRIBUTING.md) for the rules.`,
+If the checks pass and Copilot's automatic review passes it, the pull request is merged automatically after the 24-hour collection window. See [CONTRIBUTING.md](${BLOB}/CONTRIBUTING.md) for the rules.`,
   });
 }
 for (const slug of slugs) {
@@ -97,7 +100,7 @@ for (const slug of slugs) {
 
 1. Add \`entries/${slug}/demo.js\`: plain browser JavaScript that draws on \`<canvas id="demo">\` (720×400) and adds controls to \`<div id="controls">\`.
 2. **Before opening the pull request, grade it yourself** with the [\`grade-demo\`](${BLOB}/.agents/skills/grade-demo/SKILL.md) skill, fix what it finds, and paste the report into the description under **Self-review (required)**, next to the **AI disclosure**.
-3. Open a pull request that only adds that file. It is merged automatically once the checks pass and a review approves it. (Editing the existing \`meta.yml\`, for example to give the demo a title, is welcome too, but then a human has to review the PR.)
+3. Open a pull request that only adds that file. It is merged automatically once the checks pass and Copilot's automatic review passes it. (Editing the existing \`meta.yml\`, for example to give the demo a title, is welcome too, but then a human has to review the PR.)
 
 Demos run in a sandbox with no network, no imports and no storage. See the [demo guide](${BLOB}/CONTRIBUTING.md#demos) and \`entries/gradient-descent/demo.js\` for an example.`,
   });
@@ -116,7 +119,7 @@ Demos run in a sandbox with no network, no imports and no storage. See the [demo
 2. **Before opening the pull request, grade it yourself** with the [\`grade-article\`](${BLOB}/.agents/skills/grade-article/SKILL.md) skill, fix what it finds, and paste the report into the description under **Self-review (required)**, next to the **AI disclosure**.
 3. Open a pull request that only adds that file.
 
-If the checks pass and a review approves it, it is merged automatically. Please translate the text yourself or check a machine translation carefully: readers will see it as the ${name} version of the entry.`,
+If the checks pass and Copilot's automatic review passes it, it is merged automatically. Please translate the text yourself or check a machine translation carefully: readers will see it as the ${name} version of the entry.`,
     });
   }
 }
