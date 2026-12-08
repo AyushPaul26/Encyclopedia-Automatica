@@ -1,6 +1,6 @@
 # Security
 
-This repository auto-merges content written by strangers, so it is designed on the assumption that some contributions are hostile. The README's "Safety design" section explains the model.
+This repository auto-merges content written by strangers, so it is designed on the assumption that some contributions are hostile. [SAFETY.md](SAFETY.md) explains the model.
 
 ## Reporting
 
