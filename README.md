@@ -26,6 +26,8 @@ your PR ──▶ CI (validate · build · run demos in a headless browser)
               │
               ├─ only adds files to one entries/<slug>/ folder ──▶ approved by a reviewer ──▶ best of the attempts after 24 h ──▶ merged ──▶ site redeploys
               │
+              ├─ small fix to an entry's text for a confirmed bug ──▶ approved by a reviewer ──▶ merged ──▶ site redeploys
+              │
               └─ anything else ──▶ labelled needs-review, waits for a human
 ```
 
@@ -35,6 +37,8 @@ your PR ──▶ CI (validate · build · run demos in a headless browser)
 | `entries/<slug>/demo.js` | an interactive demo on that entry |
 | `entries/<slug>/index.fr.md` (or `es`, `de`, `pt`, `it`, `ja`) | a translation |
 | up to 3 `.png` / `.jpg` / `.webp` images | figures in the entry |
+
+Wrong information in an entry is a bug: report it with the bug form, and once it is confirmed, a small fix to the entry's text is merged the same way. See [Bugs in entries](CONTRIBUTING.md#bugs-in-entries).
 
 ## This is an experiment
 
@@ -48,7 +52,7 @@ So, to be clear:
 
 ## Safety
 
-Everything in `entries/` is written by strangers and merged by a robot, so the project assumes some of it is hostile: pull request checks run with no secrets, the merge job never runs PR code, only additions are automatic, and every demo runs in a sandboxed frame with no network. The full list is in [SAFETY.md](SAFETY.md). Found a hole? Please report it privately; see [SECURITY.md](SECURITY.md).
+Everything in `entries/` is written by strangers and merged by a robot, so the project assumes some of it is hostile: pull request checks run with no secrets, the merge job never runs PR code, automatic changes are limited to new files and small confirmed fixes, and every demo runs in a sandboxed frame with no network. The full list is in [SAFETY.md](SAFETY.md). Found a hole? Please report it privately; see [SECURITY.md](SECURITY.md).
 
 ## Running it locally
 

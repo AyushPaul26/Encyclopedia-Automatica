@@ -41,7 +41,7 @@ if (args[0] === '--changed') {
     summary.push(`### Lane: content ✅\n\nThis PR adds to \`entries/${lane.slug}/\`. If the checks pass and a maintainer review approves it, it will be merged automatically.`);
   } else {
     summary.push(
-      `### Lane: engine 🧑‍🔧\n\nThis PR will wait for a human maintainer, because:\n\n${lane.reasons.map((r) => `- ${r}`).join('\n')}`,
+      `### Lane: engine 🧑‍🔧\n\nThis PR will wait for a human maintainer, because:\n\n${lane.reasons.map((r) => `- ${r}`).join('\n')}\n\nOne exception: a small edit to an entry's text is merged automatically when it fixes a confirmed bug (see "Bugs in entries" in CONTRIBUTING.md).`,
     );
   }
 }

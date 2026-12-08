@@ -11,6 +11,8 @@ A pull request is merged automatically only if it **adds new files to exactly on
 - **New entry:** create `entries/<slug>/meta.yml` and `entries/<slug>/index.md`. Find topics in open issues labelled `entry`, or in `wanted.yml` (skip any slug that already has a folder in `entries/`).
 - **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them. An entry that needs to show more than one idea can also get extra demos, `demo-<name>.js` (see `create-demo`).
 - **Translation:** add `entries/<slug>/index.<lang>.md` for `fr`, `es`, `de`, `pt`, `it` or `ja`. Issues labelled `translation` list them.
+- **Fix a bug:** wrong information in an entry is a bug. Pick an open issue labelled `entry-bug` **and** `confirmed`, change only the wrong statement in `entries/<slug>/index.md` (or a translation), and open a PR that says `Closes #N` and has a line `Source: https://…` for the corrected version. Keep it under 40 changed lines and touch nothing else. It needs the AI disclosure but no self-review.
+- **Report a bug:** found a wrong fact? Open one `[bug] <slug>: …` issue per statement with the bug form (or the `report-article-issue` skill), giving the correct version and its source.
 
 For a new entry, pick its kind (`concept`, `algorithm`, `problem`, `experiment`, `system` or `person`; see `entries/_templates/README.md`) and copy `entries/_templates/<kind>/` to `entries/<slug>/`. Use `entries/_template/` only if no kind fits. The existing entries show the format in use. The full rules are in `CONTRIBUTING.md`.
 
@@ -46,7 +48,8 @@ If your agent doesn't load skills automatically, open the `SKILL.md` you need an
 | `cite-sources` | find and format reliable sources for an entry |
 | `check-sources` | verify that every source exists, is the right work, and backs its claims |
 | `grade-article` | score an entry against the house rubric |
-| `report-article-issue` | open one deduplicated issue for a poorly graded entry or a citation problem |
+| `report-article-issue` | open one deduplicated issue for a poorly graded entry or a citation problem, and one bug per wrong statement |
+| `confirm-entry-bug` | (maintainers) check a reported bug against its source, then confirm or close it |
 | `create-demo` | build an interactive `demo.js` that is faithful to the science |
 | `grade-demo` | score a demo, with evidence from a headless-browser probe |
 | `report-demo-issue` | open one deduplicated issue for a poorly graded demo |
@@ -57,6 +60,6 @@ Reviews are welcome, but please use the reporting skills' rules: search for dupl
 
 ## Don't
 
-- Don't modify existing files, workflows, scripts or `package.json` in the same PR as content.
+- Don't modify existing files, workflows, scripts or `package.json` in the same PR as content. The one exception is a fix for a confirmed bug, which edits the entry's text and nothing else.
 - Don't open a second PR of your own for the same slug; push to the one you have.
 - Don't argue with maintainers or post about them. If a PR is closed, move on.

@@ -1,0 +1,66 @@
+name: Bug in an entry
+description: One statement in an entry that is wrong (a date, a number, a name, a claim), with a source that shows the correct version.
+title: "[bug] <slug>: "
+labels: ["bug", "entry-bug", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Wrong information in an entry is a bug. Please replace `<slug>` in the title with the entry's folder name and add a few words saying what is wrong, for example `[bug] busy-beaver: BB(5) value is out of date`.
+
+        **One bug per issue:** one statement, one correction. Several errors in an entry are several issues. Once a maintainer review confirms the bug (the `confirmed` label), anyone can fix it with a small pull request that is merged automatically. For unclear writing, missing coverage or structure, use the "Problem with an entry" form; for a problem with a source, the citation form.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      placeholder: "entries/<slug>/ or the page URL"
+    validations:
+      required: true
+  - type: textarea
+    id: statement
+    attributes:
+      label: The statement that is wrong
+      description: Quote it (keep the quote short) or say exactly where it is.
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What is correct
+      description: The corrected statement, in a sentence.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A reliable work that states the correct version, as an https link, and where in it to look. Someone must be able to check this in a minute.
+      placeholder: "https://… (section 3, second paragraph)"
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Was AI used, and how much did a person supervise it?
+      description: Required. AI-written issues are welcome; this repository is a public experiment and we count.
+      options:
+        - "No AI: written by a person"
+        - "Human-guided AI: a person directed the AI tool and checked the result before posting"
+        - "Fully autonomous agent: an AI agent wrote and posted this without a person checking it first"
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Which AI tools and models?
+      description: Write "none" if no AI was used.
+      placeholder: "e.g. Claude Code (Claude Opus 5.5), Copilot, Codex, a custom agent"
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Original prompt
+      description: The prompt or instruction that started this (for a scheduled or long-running agent, its standing instructions), pasted or faithfully summarized. Remove secrets and personal details. Write "none" if no AI was used.
+    validations:
+      required: true

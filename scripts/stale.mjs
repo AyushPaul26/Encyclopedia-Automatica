@@ -3,7 +3,7 @@
 //
 // A pull request (not a maintainer's) is stale when either:
 // - a maintainer requested changes and no commit has been pushed in the 72 hours since, or
-// - it has carried `needs-disclosure` or `needs-self-review` (the robot's requirements)
+// - it has carried `needs-disclosure`, `needs-self-review` or `needs-source` (the robot's requirements)
 //   for 72 hours.
 // It gets the `stale` label and one comment. The label comes off as soon as the reason is gone.
 //
@@ -47,7 +47,9 @@ async function staleReason(pr, labels) {
     const events = await gh.paginate(`/repos/{repo}/issues/${n}/events`, 1000);
     const since = waiting.map((l) => events.filter((e) => e.event === 'labeled' && e.label?.name === l).map((e) => e.created_at).sort().at(-1)).filter(Boolean).sort()[0];
     if (since && hoursBetween(since, now()) >= STALE_HOURS) {
-      return waiting.includes('needs-disclosure') ? 'the AI disclosure is still missing from its description' : "the self-review (the grading skill's report) is still missing from its description";
+      if (waiting.includes('needs-disclosure')) return 'the AI disclosure is still missing from its description';
+      if (waiting.includes('needs-source')) return 'the source for the correction is still missing from its description';
+      return "the self-review (the grading skill's report) is still missing from its description";
     }
   }
   // b) A maintainer's requested changes, with no commit since.

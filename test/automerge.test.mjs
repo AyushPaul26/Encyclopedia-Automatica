@@ -19,7 +19,7 @@ const reviewed = `${disclosed}\n\n${gradeReport('article')}\n\n${gradeReport('de
  * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
  * reviews: { [number]: reviews }. A PR with no entry in `reviews` has one maintainer approval of its head commit.
  */
-async function run({ prs, files = {}, checks = {}, reviews = {}, env = {} }) {
+async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, env = {} }) {
   const calls = [];
   const server = createServer((req, res) => {
     let body = '';
@@ -35,6 +35,7 @@ async function run({ prs, files = {}, checks = {}, reviews = {}, env = {} }) {
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
       if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) return json(200, { check_runs: checks[m[1]] || [] });
+      if (req.method === 'GET' && (m = /\/issues\/(\d+)$/.exec(p))) return issues[m[1]] ? json(200, issues[m[1]]) : json(404, {});
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
       return json(201, {});
     });
@@ -332,4 +333,86 @@ test("a maintainer's pull request neither waits nor competes; different translat
   });
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(merges(r.calls).sort(), ['/repos/o/r/pulls/1/merge', '/repos/o/r/pulls/2/merge', '/repos/o/r/pulls/3/merge']);
+});
+
+// ---------------------------------------------------------------------------
+// The fix lane
+// ---------------------------------------------------------------------------
+const edit = (filename, changes = 4) => ({ filename, status: 'modified', changes });
+const bug = (slug, labels = ['bug', 'entry-bug', 'confirmed'], extra = {}) => ({ number: 40, state: 'open', title: `[bug] ${slug}: the year is wrong`, labels: labels.map((name) => ({ name })), ...extra });
+const fixBody = `${disclosed}\n\nCloses #40\n\nSource: https://example.org/a-reliable-work`;
+const fix = (extra = {}) => ({
+  prs: [pr(9, { body: fixBody, ...extra })],
+  files: { 9: [edit('entries/qubit/index.md')] },
+  checks: { [sha(9)]: green },
+  issues: { 40: bug('qubit') },
+});
+
+test('a small fix for a confirmed bug is merged without a self-review', async () => {
+  const r = await run(fix());
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
+  const m = r.calls.find((c) => c.method === 'PUT');
+  assert.equal(m.body.commit_title, 'entries/qubit: fix #40 (#9)');
+  assert.equal(m.body.sha, sha(9));
+});
+
+test('an edit is not merged unless the bug is open, confirmed and about that entry', async () => {
+  const not = async (issues, why) => {
+    const r = await run({ ...fix(), issues });
+    assert.deepEqual(merges(r.calls), [], why);
+    assert.deepEqual(labelled(r.calls, 9), ['needs-review'], why);
+    assert.match(told(r.calls, 9), /fixes a confirmed bug/, why);
+  };
+  await not({}, 'no such issue');
+  await not({ 40: bug('qubit', ['bug', 'entry-bug']) }, 'not confirmed');
+  await not({ 40: bug('qubit', ['confirmed']) }, 'confirmed, but not an entry bug');
+  await not({ 40: bug('softmax') }, 'a bug about another entry');
+  await not({ 40: bug('qubit', undefined, { state: 'closed' }) }, 'already closed');
+  await not({ 40: bug('qubit', undefined, { pull_request: {} }) }, 'a pull request, not an issue');
+});
+
+test('an edit that is too large, or touches anything but the text, waits for a human', async () => {
+  let r = await run({ ...fix(), files: { 9: [edit('entries/qubit/index.md', 41)] } });
+  assert.deepEqual(merges(r.calls), []);
+  assert.deepEqual(labelled(r.calls, 9), ['needs-review']);
+  r = await run({ ...fix(), files: { 9: [edit('entries/qubit/index.md'), edit('entries/qubit/meta.yml')] } });
+  assert.deepEqual(merges(r.calls), []);
+  r = await run({ ...fix(), files: { 9: [edit('entries/qubit/index.md'), edit('scripts/automerge.mjs')] } });
+  assert.deepEqual(merges(r.calls), []);
+});
+
+test('a fix needs a source, the disclosure and an approval', async () => {
+  let r = await run(fix({ body: `${disclosed}\n\nCloses #40` }));
+  assert.deepEqual(merges(r.calls), []);
+  assert.deepEqual(labelled(r.calls, 9), ['needs-source']);
+  r = await run(fix({ body: 'Closes #40\n\nSource: https://example.org/x' }));
+  assert.deepEqual(merges(r.calls), []);
+  assert.deepEqual(labelled(r.calls, 9), ['needs-disclosure']);
+  r = await run({ ...fix(), reviews: { 9: [review('COMMENTED', sha(9))] } });
+  assert.deepEqual(merges(r.calls), []);
+  r = await run({ ...fix(), reviews: { 9: [review('CHANGES_REQUESTED', sha(9))] } });
+  assert.deepEqual(merges(r.calls), []);
+});
+
+test('several fixes for one bug are collected, then the earliest approved one is merged', async () => {
+  const w = {
+    prs: [pr(9, { body: fixBody, created_at: '2026-12-08T06:00:00Z' }), pr(10, { body: fixBody, created_at: '2026-12-08T08:00:00Z' })],
+    files: { 9: [edit('entries/qubit/index.md')], 10: [edit('entries/qubit/index.md', 6)] },
+    checks: { [sha(9)]: green, [sha(10)]: green },
+    issues: { 40: bug('qubit') },
+  };
+  let r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-08T12:00:00Z' } });
+  assert.deepEqual(merges(r.calls), []);
+  assert.match(told(r.calls, 10), /Fixes for #40 are collected until/);
+  r = await run({ ...w, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
+  assert.deepEqual(labelled(r.calls, 10), ['not-selected']);
+  r = await run({ ...w, reviews: { 9: [review('CHANGES_REQUESTED', sha(9))] }, env: { AUTOMERGE_NOW: '2026-12-09T07:00:00Z' } });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/10/merge'], 'the reviewer chooses by approving');
+});
+
+test('adding files is still the content lane, with or without a bug', async () => {
+  const r = await run({ ...fix(), files: { 9: [added('entries/qubit/demo.js')] }, prs: [pr(9)] });
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
 });

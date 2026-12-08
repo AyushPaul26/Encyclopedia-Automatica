@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import YAML from 'yaml';
 import assert from 'node:assert/strict';
-import { KINDS, classifyPR, isSafeHref, validateDemo, validateMarkdown, validateMeta } from '../scripts/lib/rules.mjs';
+import { FIX_MAX_CHANGES, KINDS, classifyFix, classifyPR, isSafeHref, validateDemo, validateMarkdown, validateMeta } from '../scripts/lib/rules.mjs';
 
 const add = (filename) => ({ filename, status: 'added' });
 
@@ -225,4 +225,24 @@ test('math: what counts as a formula', () => {
 
 test('diagrams: mermaid blocks are found', () => {
   assert.deepEqual(findDiagrams('text\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\n```js\nx\n```'), ['flowchart TD\n  A --> B']);
+});
+
+test('a small edit to an entry\'s text has the shape of a fix; nothing else does', () => {
+  const mod = (filename, changes = 2, status = 'modified') => ({ filename, status, changes });
+  assert.deepEqual(classifyFix([mod('entries/qubit/index.md', 6)]), { slug: 'qubit', changes: 6 });
+  assert.deepEqual(classifyFix([mod('entries/qubit/index.md', 4), mod('entries/qubit/index.fr.md', 4)]), { slug: 'qubit', changes: 8 });
+  const no = (files) => assert.equal(classifyFix(files), null, JSON.stringify(files));
+  no([]);
+  no([mod('entries/qubit/index.md', FIX_MAX_CHANGES + 1)]);
+  no([mod('entries/qubit/index.md', 30), mod('entries/qubit/index.fr.md', 30)]);
+  no([mod('entries/qubit/meta.yml')]);
+  no([mod('entries/qubit/demo.js')]);
+  no([mod('entries/qubit/index.md'), mod('entries/softmax/index.md')]);
+  no([mod('entries/qubit/index.md'), mod('README.md')]);
+  no([mod('entries/qubit/index.md'), { filename: 'entries/qubit/figure.png', status: 'added', changes: 0 }]);
+  no([mod('entries/qubit/index.md', 2, 'removed')]);
+  no([mod('entries/qubit/index.md', 2, 'renamed')]);
+  no([mod('entries/_template/index.md')]);
+  no([mod('scripts/lib/rules.mjs')]);
+  no([{ filename: 'entries/qubit/index.md', status: 'modified' }]);
 });

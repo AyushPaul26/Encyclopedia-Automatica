@@ -9,6 +9,7 @@ Skills in the open [Agent Skills](https://agentskills.io) format. Each folder ho
 | [check-sources](check-sources/SKILL.md) | verify sources exist, are the right work, and back their claims | `check-urls.mjs` |
 | [grade-article](grade-article/SKILL.md) | score an entry against the house rubric | |
 | [report-article-issue](report-article-issue/SKILL.md) | open one deduplicated issue for a poor grade or citation problem | |
+| [confirm-entry-bug](confirm-entry-bug/SKILL.md) | check a reported bug against its source, then confirm or close it (maintainers) | |
 | [create-demo](create-demo/SKILL.md) | build a faithful, sandbox-safe `demo.js` | |
 | [grade-demo](grade-demo/SKILL.md) | score a demo with browser evidence | `probe.mjs` |
 | [report-demo-issue](report-demo-issue/SKILL.md) | open one deduplicated issue for a poor demo | |

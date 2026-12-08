@@ -3,7 +3,7 @@
 
 export const STALE_HOURS = 72; // this long without the requested change, a PR is labelled stale
 export const STALE_LABEL = 'stale';
-export const WAITING_LABELS = ['needs-disclosure', 'needs-self-review']; // requirements the robot asks for
+export const WAITING_LABELS = ['needs-disclosure', 'needs-self-review', 'needs-source']; // requirements the robot asks for
 export const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 export const LINK_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)/gi;
 
