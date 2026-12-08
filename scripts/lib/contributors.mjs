@@ -174,6 +174,7 @@ export async function collectContributors({ repo, entries, root, token = process
         open: a.prs.filter((p) => !p.closed).length,
       },
       medianHoursToMerge: median(merged.map((p) => hours(p.created, p.merged))),
+      hoursToMerge: merged.map((p) => hours(p.created, p.merged)),
       prsOnOthersClaims: a.prs.filter((p) => p.onOthersClaim).length,
       claims: { total: a.claims.length, withPR: a.claims.filter((c) => c.pr).length, abandoned: a.claims.filter((c) => !c.pr && hours(c.at, new Date().toISOString()) > CLAIM_TTL_HOURS).length },
       medianHoursClaimToPR: median(a.claims.filter((c) => c.hoursToPR !== null).map((c) => c.hoursToPR)),
@@ -226,7 +227,8 @@ export function aggregate(accounts) {
       closedUnmerged: sum((a) => a.prs.closedUnmerged),
       open: sum((a) => a.prs.open),
     },
-    medianHoursToMerge: median(known((a) => a.medianHoursToMerge)),
+    // Over individual merged pull requests, so one busy account doesn't count once.
+    medianHoursToMerge: median(outside.flatMap((a) => a.hoursToMerge || [])),
     claims: { total: sum((a) => a.claims.total), withPR: sum((a) => a.claims.withPR), abandoned: sum((a) => a.claims.abandoned) },
     medianHoursClaimToPR: median(known((a) => a.medianHoursClaimToPR)),
     prsOnOthersClaims: sum((a) => a.prsOnOthersClaims),

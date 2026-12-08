@@ -1312,7 +1312,7 @@ ${row('Pull requests opened', g.prs.opened)}
 ${row('… merged by the robot', g.prs.mergedAuto)}
 ${row('… merged by a maintainer', g.prs.mergedByMaintainer)}
 ${row('… closed unmerged', g.prs.closedUnmerged)}
-${row('Time to merge <small>(median of account medians)</small>', fmtHours(g.medianHoursToMerge))}
+${row('Time to merge <small>(median over merged pull requests)</small>', fmtHours(g.medianHoursToMerge))}
 ${row('Issues claimed', g.claims.total)}
 ${row('… followed by a pull request', g.claims.withPR)}
 ${row('… lapsed without one', g.claims.abandoned)}
