@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { linkedIssues } from '../scripts/lib/stale.mjs';
-import { DISCLOSURE_TEMPLATE } from '../scripts/lib/disclosure.mjs';
 
 const BOT = { login: 'github-actions[bot]', type: 'Bot' };
 function world() {
@@ -68,13 +67,13 @@ test('pull requests left waiting are labelled stale after 72 hours, and never cl
   w.prs = [
     pr(20, {}), // changes requested, nothing since
     pr(21, { head: { sha: 'bbb' } }), // changes requested, then the branch moved
-    pr(22, { labels: [{ name: 'needs-disclosure' }] }), // the robot's requirement, unmet
+    pr(22, { labels: [{ name: 'needs-source' }] }), // the robot's requirement, unmet
     pr(23, { author_association: 'OWNER', labels: [{ name: 'needs-self-review' }] }), // a maintainer's: left alone
   ];
   const review = { id: 99, user: { login: 'sophie' }, author_association: 'OWNER', state: 'CHANGES_REQUESTED', submitted_at: '2026-12-07T10:00:00Z', commit_id: 'aaa' };
   w.reviews[20] = [review];
   w.reviews[21] = [review];
-  w.events[22] = [{ event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-07T10:00:00Z' }];
+  w.events[22] = [{ event: 'labeled', label: { name: 'needs-source' }, created_at: '2026-12-07T10:00:00Z' }];
   w.events[23] = [{ event: 'labeled', label: { name: 'needs-self-review' }, created_at: '2026-12-01T10:00:00Z' }];
 
   // 48 hours on: nothing yet.
@@ -91,7 +90,7 @@ test('pull requests left waiting are labelled stale after 72 hours, and never cl
   assert.equal(said(w, 20).match(/waited 72 hours/g).length, 1, 'one comment');
   assert.ok(!has(w.prs[1], 'stale'), 'a branch that moved after the review counts as a response, whatever its commit dates');
   assert.ok(has(w.prs[2], 'stale'));
-  assert.match(said(w, 22), /AI disclosure is still missing/);
+  assert.match(said(w, 22), /source for the correction is still missing/);
   assert.ok(!has(w.prs[3], 'stale'), "maintainers' pull requests are left alone");
   assert.ok(w.prs.every((p) => p.state === 'open'));
   assert.ok(!w.calls.some((c) => c.method === 'PATCH'), 'the bot never closes a pull request');
@@ -110,24 +109,33 @@ test('pull requests left waiting are labelled stale after 72 hours, and never cl
 
 test('a requirement that is now met is not a reason, and the overdue one is the one named', async () => {
   const w = world();
-  const body = DISCLOSURE_TEMPLATE.replace('- [ ] **No AI**', '- [x] **No AI**');
   const pr = (n, extra) => ({ number: n, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'NONE', labels: [], head: { sha: 'aaa' }, ...extra });
   w.prs = [
-    pr(30, { body, labels: [{ name: 'needs-disclosure' }] }), // fixed, but the merge bot hasn't cleared the label
-    pr(31, { labels: [{ name: 'needs-disclosure' }, { name: 'needs-self-review' }] }),
+    pr(30, { body: 'Closes #4\n\nSource: https://example.org/x', labels: [{ name: 'needs-source' }] }), // fixed, but the merge bot hasn't cleared the label
+    pr(31, { labels: [{ name: 'needs-source' }, { name: 'needs-self-review' }] }),
   ];
   w.files = { 31: [{ filename: 'entries/x/index.md' }] };
-  w.events[30] = [{ event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-01T10:00:00Z' }];
+  w.events[30] = [{ event: 'labeled', label: { name: 'needs-source' }, created_at: '2026-12-01T10:00:00Z' }];
   w.events[31] = [
     { event: 'labeled', label: { name: 'needs-self-review' }, created_at: '2026-12-01T10:00:00Z' },
-    { event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-07T09:00:00Z' },
+    { event: 'labeled', label: { name: 'needs-source' }, created_at: '2026-12-07T09:00:00Z' },
   ];
   const r = await run(w, { now: '2026-12-07T10:00:00.000Z' });
   assert.equal(r.code, 0, r.stderr);
-  assert.ok(!has(w.prs[0], 'stale'), 'the description already has the disclosure');
+  assert.ok(!has(w.prs[0], 'stale'), 'the description already has the source');
   assert.ok(has(w.prs[1], 'stale'));
   assert.match(said(w, 31), /self-review .* is still missing/);
-  assert.doesNotMatch(said(w, 31), /AI disclosure/);
+  assert.doesNotMatch(said(w, 31), /source for the correction/);
+});
+
+test('a missing AI disclosure never makes a pull request stale, and its retired label is removed', async () => {
+  const w = world();
+  w.prs = [{ number: 40, state: 'open', title: 't', body: '', user: { login: 'eve' }, author_association: 'NONE', labels: [{ name: 'needs-disclosure' }, { name: 'undisclosed' }], head: { sha: 'aaa' } }];
+  w.events[40] = [{ event: 'labeled', label: { name: 'needs-disclosure' }, created_at: '2026-12-01T10:00:00Z' }];
+  const r = await run(w, { now: '2026-12-07T10:00:00.000Z' });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(!has(w.prs[0], 'stale') && !has(w.prs[0], 'needs-disclosure') && has(w.prs[0], 'undisclosed'));
+  assert.equal(said(w, 40), '');
 });
 
 test('labels and assignments of the retired claim system are removed', async () => {

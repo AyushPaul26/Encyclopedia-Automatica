@@ -10,10 +10,11 @@ const sha = (n) => String(n).padStart(2, '0').repeat(32);
 const disclosed = DISCLOSURE_TEMPLATE.replace('- [ ] **Fully autonomous agent**', '- [x] **Fully autonomous agent**').replace(
   '**AI tools and models:**',
   '**AI tools and models:** Some Agent 1.0',
-).replace(/(\*\*Original prompt:\*\*.*)$/, '$1\n> Write the entry for an open "Write an entry" issue.');
+);
 const gradeReport = (kind) =>
   [`## ${RUBRICS[kind].heading}: entries/x/`, '', 'Verdict: **pass**', '', '| Criterion | Score | Reason |', '|---|---|---|', ...RUBRICS[kind].criteria.map((c) => `| ${c} | 4 | ok |`)].join('\n');
 const reviewed = `${disclosed}\n\n${gradeReport('article')}\n\n${gradeReport('demo')}`;
+const labelled = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/labels`).flatMap((c) => c.body.labels);
 
 /**
  * prs: list of PR objects; files: { [number]: files }; checks: { [sha]: check_runs };
@@ -36,9 +37,13 @@ async function run({ prs, files = {}, checks = {}, reviews = {}, issues = {}, en
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)\/reviews$/.exec(p))) return json(200, reviews[m[1]] || [approval(sha(Number(m[1]))), copilotOk(sha(Number(m[1])))]);
       if (req.method === 'GET' && (m = /\/pulls\/(\d+)$/.exec(p))) return json(200, prs.find((x) => x.number === Number(m[1])));
       if (req.method === 'GET' && (m = /\/commits\/([0-9a-f]+)\/check-runs$/.exec(p))) {
-        // Like GitHub, honour ?check_name=. A run without a name is the CI `check` job.
+        // Like GitHub, honour ?check_name= and then page the result with ?per_page= and ?page=.
+        // A run without a name is the CI `check` job.
         const wanted = url.searchParams.get('check_name');
-        return json(200, { check_runs: (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted) });
+        const size = Number(url.searchParams.get('per_page') || 30);
+        const page = Number(url.searchParams.get('page') || 1);
+        const all = (checks[m[1]] || []).filter((r) => !wanted || (r.name || 'check') === wanted);
+        return json(200, { total_count: all.length, check_runs: all.slice((page - 1) * size, page * size) });
       }
       if (req.method === 'GET' && (m = /\/issues\/(\d+)$/.exec(p))) return issues[m[1]] ? json(200, issues[m[1]]) : json(404, {});
       if (req.method === 'PUT' && /\/merge$/.test(p)) return json(200, { sha: 'merged' });
@@ -242,35 +247,57 @@ test('an approved engine-lane PR is still not merged', async () => {
   assert.equal(merges(calls).length, 0);
 });
 
-test('a content PR without the AI disclosure is labelled and commented once, then merged when fixed', async () => {
+test('a PR without the AI disclosure is asked once, labelled undisclosed, and merged all the same', async () => {
   const files = { 5: [added('entries/x/index.md')] };
   const checks = { [sha(5)]: green };
-  const first = await run({ prs: [pr(5, { body: 'Adds an entry.' })], files, checks });
-  assert.equal(merges(first.calls).length, 0);
-  assert.ok(first.calls.some((c) => c.path === '/repos/o/r/issues/5/labels' && c.body.labels[0] === 'needs-disclosure'));
-  const note = first.calls.find((c) => c.path === '/repos/o/r/issues/5/comments');
-  assert.match(note.body.body, /Fully autonomous agent/);
-  assert.ok(!note.body.body.includes('Adds an entry'), 'does not echo the description');
+  const body = `Adds an entry.\n\n${gradeReport('article')}`;
+  const first = await run({ prs: [pr(5, { body })], files, checks });
+  assert.deepEqual(merges(first.calls), ['/repos/o/r/pulls/5/merge']);
+  assert.ok(first.calls.some((c) => c.path === '/repos/o/r/issues/5/labels' && c.body.labels[0] === 'undisclosed'));
+  const asks = (calls) => calls.filter((c) => c.path === '/repos/o/r/issues/5/comments' && /AI tools and models/.test(c.body.body));
+  const notes = asks(first.calls);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].body.body, /Fully autonomous agent/);
+  assert.match(notes[0].body.body, /doesn't hold anything up/);
+  assert.doesNotMatch(notes[0].body.body, /prompt/i);
+  assert.ok(!notes[0].body.body.includes('Adds an entry'), 'does not echo the description');
 
-  const second = await run({ prs: [pr(5, { body: DISCLOSURE_TEMPLATE, labels: [{ name: 'needs-disclosure' }] })], files, checks });
-  assert.equal(merges(second.calls).length, 0, 'the untouched template is not enough');
-  assert.ok(!second.calls.some((c) => c.method !== 'GET'), 'no repeated comment');
+  // Still open on a later run (held by something else): no second ask, and the untouched template is not a disclosure.
+  const again = await run({ prs: [pr(5, { body: `${DISCLOSURE_TEMPLATE}\n\n${gradeReport('article')}`, labels: [{ name: 'undisclosed' }] })], files, checks });
+  assert.equal(merges(again.calls).length, 1);
+  assert.equal(asks(again.calls).length, 0, 'asked once');
+  assert.ok(!labelled(again.calls, 5).includes('undisclosed'));
 
-  const fixed = await run({ prs: [pr(5, { labels: [{ name: 'needs-disclosure' }] })], files, checks });
+  // The description gains the disclosure: the label comes off.
+  const fixed = await run({ prs: [pr(5, { labels: [{ name: 'undisclosed' }] })], files, checks });
   assert.equal(merges(fixed.calls).length, 1);
-  assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/needs-disclosure')));
+  assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/undisclosed')));
 });
 
-test("a maintainer's own content PR also needs the disclosure", async () => {
-  const p = pr(6, { author_association: 'OWNER', body: '' });
+test('the disclosure label is kept right on PRs the bot will not merge: red CI and the engine lane', async () => {
+  const red = [{ name: 'check', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' } }];
+  const prs = [pr(1, { body: '' }), pr(2, { labels: [{ name: 'undisclosed' }] }), pr(3, { body: '' })];
+  const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')], 3: [added('scripts/x.mjs')] };
+  const { calls } = await run({ prs, files, checks: { [sha(1)]: red, [sha(2)]: red, [sha(3)]: green } });
+  assert.deepEqual(merges(calls), []);
+  assert.deepEqual(labelled(calls, 1), ['undisclosed']);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === '/repos/o/r/issues/2/labels/undisclosed'));
+  assert.deepEqual(labelled(calls, 3), ['undisclosed', 'needs-review']);
+});
+
+test('the retired needs-disclosure label is removed and no longer holds a PR', async () => {
+  const p = pr(6, { body: gradeReport('article'), labels: [{ name: 'needs-disclosure' }, { name: 'undisclosed' }] });
   const { calls } = await run({ prs: [p], files: { 6: [added('entries/y/index.md')] }, checks: { [p.head.sha]: green } });
-  assert.equal(merges(calls).length, 0);
+  assert.equal(merges(calls).length, 1);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/needs-disclosure')));
 });
 
-test('the disclosure is checked before approval, so a disclosed and approved PR merges', async () => {
+test('a disclosed and reviewed PR merges without being asked or labelled undisclosed', async () => {
   const p = pr(8);
   const { calls } = await run({ prs: [p], files: { 8: [added('entries/z/index.md')] }, checks: { [p.head.sha]: green } });
   assert.equal(merges(calls).length, 1);
+  assert.ok(!labelled(calls, 8).includes('undisclosed'));
+  assert.ok(!calls.some((c) => c.path === '/repos/o/r/issues/8/comments' && /AI tools and models/.test(c.body.body)));
 });
 
 test('a content PR without a self-review is labelled and commented once, then merged when fixed', async () => {
@@ -291,21 +318,12 @@ test('a content PR without a self-review is labelled and commented once, then me
   assert.ok(fixed.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/needs-self-review')));
 });
 
-test('a self-review is only checked once the disclosure is present', async () => {
-  const p = pr(4, { body: gradeReport('article') });
+test('the self-review is still required when the disclosure is missing', async () => {
+  const p = pr(4, { body: 'Adds an entry.' });
   const { calls } = await run({ prs: [p], files: { 4: [added('entries/y/index.md')] }, checks: { [p.head.sha]: green } });
+  assert.equal(merges(calls).length, 0);
   const labels = calls.filter((c) => c.path === '/repos/o/r/issues/4/labels').map((c) => c.body.labels[0]);
-  assert.deepEqual(labels, ['needs-disclosure']);
-});
-
-test("a maintainer's PR needs no original prompt; anyone else's does", async () => {
-  const noPrompt = reviewed.replace(/(\*\*Original prompt:\*\*.*)\n> .*/, '$1');
-  assert.notEqual(noPrompt, reviewed, 'the fixture lost its prompt');
-  const files = { 1: [added('entries/a/index.md')], 2: [added('entries/b/index.md')] };
-  const prs = [pr(1, { author_association: 'OWNER', body: noPrompt }), pr(2, { body: noPrompt })];
-  const { calls } = await run({ prs, files, checks: { [sha(1)]: green, [sha(2)]: green } });
-  assert.deepEqual(merges(calls), ['/repos/o/r/pulls/1/merge']);
-  assert.ok(calls.some((c) => c.path === '/repos/o/r/issues/2/labels' && c.body.labels[0] === 'needs-disclosure'));
+  assert.deepEqual(labels, ['undisclosed', 'needs-self-review']);
 });
 
 // ---------------------------------------------------------------------------
@@ -320,7 +338,6 @@ const rivals = () => ({
   checks: { [sha(1)]: green, [sha(2)]: green },
   reviews: { 1: [copilotOk(sha(1)), { ...approval(sha(1)), body: graded(4) }], 2: [copilotOk(sha(2)), { ...approval(sha(2)), body: graded(5) }] },
 });
-const labelled = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/labels`).flatMap((c) => c.body.labels);
 const told = (calls, n) => calls.filter((c) => c.method === 'POST' && c.path === `/repos/o/r/issues/${n}/comments`).map((c) => c.body.body).join('\n');
 
 test('attempts at the same entry are collected for 24 hours before anything merges', async () => {
@@ -438,13 +455,13 @@ test('an edit that is too large, or touches anything but the text, waits for a h
   assert.deepEqual(merges(r.calls), []);
 });
 
-test('a fix needs a source, the disclosure and an approval', async () => {
+test('a fix needs a source and an approval; the disclosure is only asked for', async () => {
   let r = await run(fix({ body: `${disclosed}\n\nCloses #40` }));
   assert.deepEqual(merges(r.calls), []);
   assert.deepEqual(labelled(r.calls, 9), ['needs-source']);
   r = await run(fix({ body: 'Closes #40\n\nSource: https://example.org/x' }));
-  assert.deepEqual(merges(r.calls), []);
-  assert.deepEqual(labelled(r.calls, 9), ['needs-disclosure']);
+  assert.deepEqual(merges(r.calls), ['/repos/o/r/pulls/9/merge']);
+  assert.deepEqual(labelled(r.calls, 9), ['undisclosed']);
   r = await run({ ...fix(), reviews: { 9: [review('COMMENTED', sha(9))] } });
   assert.deepEqual(merges(r.calls), []);
   r = await run({ ...fix(), reviews: { 9: [review('CHANGES_REQUESTED', sha(9))] } });
@@ -517,6 +534,6 @@ test("a running Copilot check is found however many other checks the commit has"
   const r = await run(one([...others, ci('2026-12-08T10:00:00Z'), copilot('in_progress')]));
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(merges(r.calls), []);
-  const lookups = r.calls.filter((c) => c.method === 'GET' && c.path.endsWith('/check-runs'));
-  assert.ok(lookups.length >= 2);
+  // The fake pages its answers like GitHub does: a list of every check, 100 at a time, would
+  // not include Copilot's here, so this fails if the lookup stops asking by name.
 });

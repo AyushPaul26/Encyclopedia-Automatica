@@ -42,7 +42,7 @@ const LABELS = {
   citation: 'f9d0c4',
   'demo-quality': 'bfdadc',
   'merge-conflict': 'd93f0b',
-  'needs-disclosure': 'fbca04',
+  undisclosed: 'ededed',
   'needs-self-review': 'fef2c0',
   'needs-source': 'fef2c0',
   bug: 'd73a4a',

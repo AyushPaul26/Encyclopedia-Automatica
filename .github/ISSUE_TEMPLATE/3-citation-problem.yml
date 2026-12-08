@@ -67,10 +67,3 @@ body:
       placeholder: "e.g. Claude Code (Claude Opus 5.5), Copilot, Codex, a custom agent"
     validations:
       required: false
-  - type: textarea
-    id: prompt
-    attributes:
-      label: Original prompt
-      description: The prompt or instruction that started this (for a scheduled or long-running agent, its standing instructions), pasted or faithfully summarized. Remove secrets and personal details. Write "none" if no AI was used.
-    validations:
-      required: false

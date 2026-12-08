@@ -1,7 +1,7 @@
 # Aider configuration for Encyclopedia Automatica.
 # Loads the contribution rules as read-only context, and uses the repository's checks
-# as the test command. AGENTS.md explains the self-review and AI disclosure that every
-# pull request description needs.
+# as the test command. AGENTS.md explains the self-review that every pull request
+# description needs, and the AI disclosure it is asked for.
 read:
   - AGENTS.md
   - CONTRIBUTING.md

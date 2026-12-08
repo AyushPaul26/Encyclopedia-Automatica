@@ -3,11 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDisclosure, DISCLOSURE_TEMPLATE } from '../scripts/lib/disclosure.mjs';
 
-const PROMPT = '> Write an encyclopedia entry on dropout, with sources.';
-const tick = (label, tools = '', prompt = label === 'No AI' ? '' : PROMPT) =>
-  DISCLOSURE_TEMPLATE.replace(`- [ ] **${label}**`, `- [x] **${label}**`)
-    .replace('**AI tools and models:**', `**AI tools and models:** ${tools}`)
-    .replace(/(\*\*Original prompt:\*\*.*)$/, `$1\n${prompt}`);
+const tick = (label, tools = '') =>
+  DISCLOSURE_TEMPLATE.replace(`- [ ] **${label}**`, `- [x] **${label}**`).replace('**AI tools and models:**', `**AI tools and models:** ${tools}`);
 
 test('the untouched template is not a disclosure', () => {
   const d = parseDisclosure(DISCLOSURE_TEMPLATE);
@@ -56,42 +53,16 @@ test('a box ticked only inside an HTML comment does not count', () => {
   assert.equal(parseDisclosure(null).ok, false);
 });
 
-test('AI levels must give the original prompt; "No AI" need not', () => {
-  assert.equal(parseDisclosure(tick('No AI')).ok, true);
-  for (const missing of ['', 'n/a', '> see above', '```\n```']) {
-    const d = parseDisclosure(tick('Human-guided AI', 'Copilot', missing));
-    assert.equal(d.ok, false, JSON.stringify(missing));
-    assert.deepEqual(d.problems, ['the original prompt is missing']);
-  }
-});
-
-test('the original prompt can be a quote, a code block, or text on the same line', () => {
-  const quoted = parseDisclosure(tick('Fully autonomous agent', 'Codex', '> Translate the perceptron entry\n> into French, faithfully.'));
-  assert.equal(quoted.ok, true);
-  assert.equal(quoted.prompt, 'Translate the perceptron entry\ninto French, faithfully.');
-
-  const fenced = parseDisclosure(tick('Human-guided AI', 'Cursor', '```\nAdd a demo for k-means with a slider for k\n```'));
-  assert.equal(fenced.prompt, 'Add a demo for k-means with a slider for k');
-
-  const inline = parseDisclosure('- [x] Human-guided AI\nAI tools and models: Copilot\nOriginal prompt: explain the Bohr effect in plain words');
-  assert.equal(inline.ok, true);
-});
-
-test('the prompt stops at the next heading, and the template hint is not a prompt', () => {
-  const d = parseDisclosure(tick('Human-guided AI', 'Copilot', '') + '\n\n### Notes\nThis paragraph is long but is not the prompt.');
-  assert.deepEqual(d.problems, ['the original prompt is missing']);
+test('no prompt is asked for, and one left in an old description does no harm', () => {
+  assert.ok(!/prompt/i.test(DISCLOSURE_TEMPLATE));
+  const d = parseDisclosure(tick('Human-guided AI', 'Copilot') + '\n\n**Original prompt:**\n> explain the Bohr effect in plain words');
+  assert.equal(d.ok, true);
+  assert.equal(d.tools, 'Copilot');
+  assert.ok(!('prompt' in d));
 });
 
 test('the PR template carries exactly the block the bot asks for', async () => {
   const { readFile } = await import('node:fs/promises');
   const template = await readFile(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
   assert.ok(template.includes(DISCLOSURE_TEMPLATE), 'update .github/pull_request_template.md and scripts/lib/disclosure.mjs together');
-});
-
-test('maintainers may leave out the prompt, but not the supervision level or tools', () => {
-  const noPrompt = tick('Fully autonomous agent', 'Claude Code', '');
-  assert.deepEqual(parseDisclosure(noPrompt).problems, ['the original prompt is missing']);
-  assert.equal(parseDisclosure(noPrompt, { requirePrompt: false }).ok, true);
-  assert.deepEqual(parseDisclosure(tick('Fully autonomous agent', '', ''), { requirePrompt: false }).problems, ['the AI tools and models are not named']);
-  assert.deepEqual(parseDisclosure(DISCLOSURE_TEMPLATE, { requirePrompt: false }).problems, ['no supervision level is ticked']);
 });

@@ -53,9 +53,6 @@ Fixing this means editing an existing file, so the PR will be reviewed by a main
 
 ### Which AI tools and models?
 <tool and model>
-
-### Original prompt
-<the prompt or standing instructions that started this run, quoted or faithfully summarized, without secrets or personal details>
 ```
 
 ## Labels
