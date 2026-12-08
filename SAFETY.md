@@ -1,0 +1,16 @@
+# Safety design
+
+Everything in `entries/` is written by strangers and merged by a robot, so the project assumes some of it is hostile:
+
+- **CI runs untrusted code with nothing to steal.** Pull request checks run with a read-only token and no secrets.
+- **The merge job never runs PR code.** It uses the scripts on `main`, installs no packages, decides the lane from the GitHub API's file list, and merges only the exact commit that CI checked.
+- **Every contribution discloses how it was made.** PR descriptions and issues must say which AI tools were used, whether a person supervised them or the agent ran on its own, and the original prompt. Content PRs without it aren't merged.
+- **Every contribution is graded by its author first.** Content PRs must include the report of the house grading skill (`grade-article` or `grade-demo`), run before the PR was opened; the bot checks the report is complete and its verdict matches its scores, and the maintainer review grades again.
+- **Every automatic merge needs an approval.** Someone with write access must approve the exact commit CI checked; pushing anything afterwards needs a new approval, and an outstanding "changes requested" blocks the merge.
+- **Only additions are automatic.** Edits, deletions, and anything outside one entry folder (workflows, scripts, dependencies, `wanted.yml`) need a human.
+- **Markdown can't inject HTML.** Raw HTML is escaped; only `https:`, `entry:` and `#` links are rendered; images must live in the entry's folder.
+- **Demos are sandboxed.** Each demo is inlined into an `<iframe sandbox="allow-scripts" srcdoc>`, an opaque origin with no access to the site, no forms, popups or navigation. A Content-Security-Policy allows only the exact SHA-256 hashes of the demo scripts and blocks every network request.
+- **Bots don't echo strangers' text.** Issue titles are generated from slugs, not from entry content.
+- **Actions are pinned to commit SHAs.**
+
+Found a hole? Please report it privately; see [SECURITY.md](SECURITY.md).

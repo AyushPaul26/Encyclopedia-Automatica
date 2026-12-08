@@ -1418,6 +1418,16 @@ if (contributors) {
   write('contributors/contributors.json', JSON.stringify({ generated: contributors.generated, contributors: contributors.accounts.map(publicProfile).filter((p) => p.prsMerged > 0) }, null, 2));
   write('stats/contributions.json', JSON.stringify({ generated: contributors.generated, ...aggregate(contributors.accounts) }, null, 2));
 }
+// Live numbers for the README: shields.io "endpoint" badges read these files from the site.
+{
+  const badge = (label, message, color = '8a3b12') => JSON.stringify({ schemaVersion: 1, label, message: String(message), color });
+  const merged = contributors ? contributors.accounts.filter((a) => a.prs.mergedAuto + a.prs.mergedByMaintainer > 0).length : history.people.size;
+  write('stats/badges/entries.json', badge('entries', entries.size));
+  write('stats/badges/demos.json', badge('demos', [...entries.values()].reduce((n, e) => n + (e.demos || []).length, 0)));
+  write('stats/badges/contributors.json', badge('contributors', merged));
+  const h = contributors ? aggregate(contributors.accounts).medianHoursToMerge : null;
+  write('stats/badges/merge-time.json', badge('median time to merge', h === null ? 'not measured yet' : fmtHours(h), h === null ? 'lightgrey' : '8a3b12'));
+}
 write('about/index.html', aboutPage());
 write('404.html', page({ title: 'Not found', noindex: true, body: `<h1>Not found</h1><p class="lede">This page doesn't exist. Perhaps you could <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">write it</a>?</p>` }));
 write('.nojekyll', '');
